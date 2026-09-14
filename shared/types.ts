@@ -1,0 +1,57 @@
+/**
+ * Every type here is `z.infer` from a schema in `./schemas` — never hand-declared. If a
+ * shape needs to change, change the schema; the type follows.
+ */
+import { z } from "zod";
+import * as auth from "./schemas/auth";
+import * as users from "./schemas/users";
+import * as categories from "./schemas/categories";
+import * as suppliers from "./schemas/suppliers";
+import * as products from "./schemas/products";
+import * as movements from "./schemas/movements";
+import * as settings from "./schemas/settings";
+
+export type Role = z.infer<typeof auth.roleSchema>;
+export type AccountStatus = z.infer<typeof auth.accountStatusSchema>;
+export type CredentialMethod = z.infer<typeof auth.credentialMethodSchema>;
+export type RegisterInput = z.infer<typeof auth.registerSchema>;
+export type LoginInput = z.infer<typeof auth.loginSchema>;
+export type ChangePasswordInput = z.infer<typeof auth.changePasswordSchema>;
+export type SetPasswordInput = z.infer<typeof auth.setPasswordSchema>;
+export type TelegramVerifyInput = z.infer<typeof auth.telegramVerifySchema>;
+export type TelegramCompleteInput = z.infer<typeof auth.telegramCompleteSchema>;
+export type TelegramResendInput = z.infer<typeof auth.telegramResendSchema>;
+export type TelegramLinkConfirmInput = z.infer<typeof auth.telegramLinkConfirmSchema>;
+export type EmailVerifyInput = z.infer<typeof auth.emailVerifySchema>;
+export type PatchEmailInput = z.infer<typeof auth.patchEmailSchema>;
+export type PasswordResetRequestInput = z.infer<typeof auth.passwordResetRequestSchema>;
+export type PasswordResetCompleteInput = z.infer<typeof auth.passwordResetCompleteSchema>;
+export type ProfilePatchInput = z.infer<typeof auth.profilePatchSchema>;
+export type User = z.infer<typeof auth.userEntitySchema>;
+
+export type UserQuery = z.infer<typeof users.userQuerySchema>;
+export type UserPatchInput = z.infer<typeof users.userPatchSchema>;
+
+export type CategoryCreateInput = z.infer<typeof categories.categoryCreateSchema>;
+export type CategoryUpdateInput = z.infer<typeof categories.categoryUpdateSchema>;
+export type Category = z.infer<typeof categories.categoryEntitySchema>;
+
+export type SupplierCreateInput = z.infer<typeof suppliers.supplierCreateSchema>;
+export type SupplierUpdateInput = z.infer<typeof suppliers.supplierUpdateSchema>;
+export type Supplier = z.infer<typeof suppliers.supplierEntitySchema>;
+
+export type Unit = z.infer<typeof products.unitSchema>;
+export type StockStatus = z.infer<typeof products.stockStatusSchema>;
+export type ProductCreateInput = z.infer<typeof products.productCreateSchema>;
+export type ProductUpdateInput = z.infer<typeof products.productUpdateSchema>;
+export type ProductQuery = z.infer<typeof products.productQuerySchema>;
+export type BulkSupplierAssignInput = z.infer<typeof products.bulkSupplierAssignSchema>;
+export type Product = z.infer<typeof products.productEntitySchema>;
+
+export type MovementType = z.infer<typeof movements.movementTypeSchema>;
+export type MovementCreateInput = z.infer<typeof movements.movementCreateSchema>;
+export type MovementQuery = z.infer<typeof movements.movementQuerySchema>;
+export type StockMovement = z.infer<typeof movements.movementEntitySchema>;
+
+export type SettingsPatchInput = z.infer<typeof settings.settingsPatchSchema>;
+export type Settings = z.infer<typeof settings.settingsEntitySchema>;
