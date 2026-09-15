@@ -158,12 +158,10 @@ export function TelegramSignIn() {
 
   return (
     <div className="flex flex-col items-center gap-4 py-2 text-center">
-      <a href={deepLink} target="_blank" rel="noreferrer" className="md:hidden">
+      <div className="rounded-lg border p-3">{deepLink && <QRCodeSVG value={deepLink} size={180} />}</div>
+      <a href={deepLink} target="_blank" rel="noreferrer">
         <Button type="button">Open Telegram</Button>
       </a>
-      <div className="hidden rounded-lg border p-3 md:block">
-        {deepLink && <QRCodeSVG value={deepLink} size={180} />}
-      </div>
       <p className="text-sm text-muted-foreground">
         Scan the QR code or open the link on your phone, then press Start in the bot.
       </p>
