@@ -28,6 +28,13 @@ export type PasswordResetRequestInput = z.infer<typeof auth.passwordResetRequest
 export type PasswordResetCompleteInput = z.infer<typeof auth.passwordResetCompleteSchema>;
 export type ProfilePatchInput = z.infer<typeof auth.profilePatchSchema>;
 export type User = z.infer<typeof auth.userEntitySchema>;
+export type AuthSessionStatus = z.infer<typeof auth.authSessionStatusSchema>;
+export type TelegramPrefill = z.infer<typeof auth.telegramPrefillSchema>;
+export type TelegramSessionStartResponse = z.infer<typeof auth.telegramSessionStartResponseSchema>;
+export type TelegramSessionStatusResponse = z.infer<typeof auth.telegramSessionStatusResponseSchema>;
+export type TelegramVerifyResponse = z.infer<typeof auth.telegramVerifyResponseSchema>;
+export type TelegramCompleteResponse = z.infer<typeof auth.telegramCompleteResponseSchema>;
+export type TelegramLinkConfirmResponse = z.infer<typeof auth.telegramLinkConfirmResponseSchema>;
 
 export type UserQuery = z.infer<typeof users.userQuerySchema>;
 export type UserPatchInput = z.infer<typeof users.userPatchSchema>;

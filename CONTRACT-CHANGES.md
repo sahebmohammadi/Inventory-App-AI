@@ -108,3 +108,6 @@ No existing schema, route, or error code changes.
 
 **In the meantime**: Task 1b implementation is paused. No interim local copies of these
 shapes are being written in `/server` or `/client`.
+
+**Applied**: 2026-09-15 (issue #2) — added to `shared/schemas/auth.ts` and `shared/types.ts`
+exactly as proposed.

@@ -93,3 +93,60 @@ export const userEntitySchema = z.object({
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
+
+export const authSessionStatusSchema = z.enum([
+  "AWAITING_START",
+  "AWAITING_OTP",
+  "AWAITING_PROFILE",
+  "AWAITING_EMAIL_CONFIRM",
+  "CONSUMED",
+]);
+
+export const telegramPrefillSchema = z.object({
+  displayName: z.string(),
+});
+
+/** POST /auth/telegram/session */
+export const telegramSessionStartResponseSchema = z.object({
+  sessionId: z.string(),
+  deepLink: z.string().url(),
+  expiresAt: z.string().datetime(),
+});
+
+/**
+ * GET /auth/telegram/session/:id. `resendsLeft` and `resendAvailableAt` are additive to the
+ * PRD's `{ status, expiresAt, attemptsLeft, prefill? }`: they let the client render the 60s
+ * resend countdown from server truth instead of a local timer that drifts across reloads.
+ */
+export const telegramSessionStatusResponseSchema = z.object({
+  status: authSessionStatusSchema,
+  expiresAt: z.string().datetime(),
+  attemptsLeft: z.number().int().min(0),
+  resendsLeft: z.number().int().min(0),
+  resendAvailableAt: z.string().datetime().nullable(),
+  prefill: telegramPrefillSchema.optional(),
+});
+
+/** POST /auth/telegram/verify — case (a) signs in; case (b) continues to the profile step. */
+export const telegramVerifyResponseSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("CONSUMED"), user: userEntitySchema }),
+  z.object({ status: z.literal("AWAITING_PROFILE"), prefill: telegramPrefillSchema }),
+]);
+
+/**
+ * POST /auth/telegram/complete — case (i) signs in; case (ii) waits on the emailed link.
+ * `devMailUrl` is present only when MAIL_DRIVER=console outside production (PRD Assumption 5).
+ * Case (iii) is the 409 TELEGRAM_ALREADY_LINKED error envelope, not a union member.
+ */
+export const telegramCompleteResponseSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("CONSUMED"), user: userEntitySchema }),
+  z.object({
+    status: z.literal("AWAITING_EMAIL_CONFIRM"),
+    devMailUrl: z.string().url().optional(),
+  }),
+]);
+
+/** POST /auth/telegram/link/confirm — attaches Telegram only; issues no tokens. */
+export const telegramLinkConfirmResponseSchema = z.object({
+  linked: z.literal(true),
+});
