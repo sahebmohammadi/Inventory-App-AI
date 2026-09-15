@@ -25,7 +25,7 @@ Sub-PRD references: [`00-overview`](../docs/prds/00-overview.md) ·
 
 Blocks everything else. Sub-PRD: `06`.
 
-- [ ] **Task 0 — `/shared` + empty scaffolding**
+- [x] **Task 0 — `/shared` + empty scaffolding**
   - Server: zod schemas per domain, `z.infer` types, error-code enum, route constants,
     response-envelope helpers in `/shared`. Empty Express app (helmet, CORS, error
     middleware) reading from it.

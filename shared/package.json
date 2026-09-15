@@ -2,6 +2,7 @@
   "name": "@inventory/shared",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Frozen API contract shared by /server and /client: zod schemas, inferred types, error codes, route constants.",
   "main": "index.ts",
   "types": "index.ts",
