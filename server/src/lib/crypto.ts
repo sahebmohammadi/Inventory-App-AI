@@ -1,8 +1,13 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { createHash } from "node:crypto";
 
 export function randomTokenHex(bytes = 32): string {
   return randomBytes(bytes).toString("hex");
+}
+
+/** A 6-digit numeric OTP from a CSPRNG, zero-padded. */
+export function randomOtp(): string {
+  return randomInt(0, 1_000_000).toString().padStart(6, "0");
 }
 
 export function sha256Hex(input: string): string {

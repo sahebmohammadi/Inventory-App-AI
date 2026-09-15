@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import type { HttpHandler } from "msw";
-import type { ErrorCode, LoginInput, RegisterInput, User } from "@inventory/shared";
+import type { ErrorCode, LoginInput, RegisterInput, TelegramVerifyInput, User } from "@inventory/shared";
 
 /**
  * Generated from the /shared contract — the client's backend until VITE_API_MODE=live
@@ -16,6 +16,42 @@ interface StoredUser {
 let currentUser: User | null = null;
 let nextId = 1;
 const usersByEmail = new Map<string, StoredUser>();
+
+interface MockTelegramSession {
+  sessionId: string;
+  createdAt: number;
+  expiresAt: number;
+  status: "AWAITING_START" | "AWAITING_OTP" | "CONSUMED";
+}
+
+const telegramSessions = new Map<string, MockTelegramSession>();
+let nextTelegramSessionId = 1;
+const TELEGRAM_START_TTL_MS = 5 * 60 * 1000;
+const TELEGRAM_OTP_TTL_MS = 2 * 60 * 1000;
+/** Time-to-code, mirroring the real bot delivering `/start <nonce>` (client/CLAUDE.md mocks). */
+const TELEGRAM_AUTO_ADVANCE_MS = 3000;
+const TELEGRAM_MOCK_CODE = "000000";
+
+function buildTelegramUser(): User {
+  const now = new Date().toISOString();
+  return {
+    _id: "telegram-mock-user",
+    displayName: "Telegram User",
+    email: "telegram.user@example.com",
+    emailVerified: true,
+    emailVerifiedAt: now,
+    hasPassword: false,
+    telegramId: 555_000_111,
+    telegramUsername: "mock_telegram_user",
+    role: "STAFF",
+    status: "ACTIVE",
+    mustChangePassword: false,
+    statusChangedAt: null,
+    lastLoginAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
 
 function errorBody(code: ErrorCode, message: string, details?: Record<string, unknown>) {
   return { error: { code, message, ...(details ? { details } : {}) } };
@@ -111,4 +147,86 @@ export const handlers: HttpHandler[] = [
     }
     return HttpResponse.json({ data: { refreshed: true } });
   }),
+
+  http.post("*/api/auth/telegram/session", () => {
+    const sessionId = `mock-telegram-session-${nextTelegramSessionId++}`;
+    const now = Date.now();
+    telegramSessions.set(sessionId, {
+      sessionId,
+      createdAt: now,
+      expiresAt: now + TELEGRAM_START_TTL_MS,
+      status: "AWAITING_START",
+    });
+
+    return HttpResponse.json({
+      data: {
+        sessionId,
+        deepLink: `https://t.me/mock_inventory_bot?start=${sessionId}`,
+        expiresAt: new Date(now + TELEGRAM_START_TTL_MS).toISOString(),
+      },
+    });
+  }),
+
+  http.get("*/api/auth/telegram/session/:id", ({ params }) => {
+    const session = telegramSessions.get(String(params.id));
+    if (!session) {
+      return HttpResponse.json(errorBody("SESSION_EXPIRED", "This sign-in attempt has expired"), {
+        status: 401,
+      });
+    }
+
+    if (session.status === "AWAITING_START" && Date.now() - session.createdAt >= TELEGRAM_AUTO_ADVANCE_MS) {
+      session.status = "AWAITING_OTP";
+      session.expiresAt = Date.now() + TELEGRAM_OTP_TTL_MS;
+    }
+
+    if (Date.now() > session.expiresAt) {
+      telegramSessions.delete(session.sessionId);
+      return HttpResponse.json(errorBody("SESSION_EXPIRED", "This sign-in attempt has expired"), {
+        status: 401,
+      });
+    }
+
+    return HttpResponse.json({
+      data: {
+        status: session.status,
+        expiresAt: new Date(session.expiresAt).toISOString(),
+        attemptsLeft: 3,
+        resendsLeft: 3,
+        resendAvailableAt: null,
+      },
+    });
+  }),
+
+  http.post("*/api/auth/telegram/verify", async ({ request }) => {
+    const body = (await request.json()) as TelegramVerifyInput;
+    const session = telegramSessions.get(body.sessionId);
+
+    if (!session || Date.now() > session.expiresAt) {
+      return HttpResponse.json(errorBody("SESSION_EXPIRED", "This sign-in attempt has expired"), {
+        status: 401,
+      });
+    }
+
+    if (session.status !== "AWAITING_OTP" || body.code !== TELEGRAM_MOCK_CODE) {
+      return HttpResponse.json(errorBody("OTP_INVALID", "Incorrect code"), { status: 401 });
+    }
+
+    session.status = "CONSUMED";
+    const user = buildTelegramUser();
+    currentUser = user;
+    setMockCsrfCookie();
+
+    return HttpResponse.json({ data: { status: "CONSUMED", user } });
+  }),
 ];
+
+/** Clears in-memory mock state between tests — `server.resetHandlers()` alone doesn't. */
+export function resetMockState(): void {
+  currentUser = null;
+  nextId = 1;
+  usersByEmail.clear();
+  telegramSessions.clear();
+  nextTelegramSessionId = 1;
+  clearMockCsrfCookie();
+}

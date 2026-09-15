@@ -20,3 +20,12 @@ authRouter.post(
 authRouter.post("/refresh", authController.refresh);
 authRouter.post("/logout", requireAuth, requireCsrf, authController.logout);
 authRouter.get("/me", requireAuth, authController.me);
+
+// Public, pre-session routes (PRD §3.10) — no requireAuth, no CSRF.
+authRouter.post("/telegram/session", authController.telegramSessionStart);
+authRouter.get("/telegram/session/:id", authController.telegramSessionStatus);
+authRouter.post(
+  "/telegram/verify",
+  validate(authSchemas.telegramVerifySchema),
+  authController.telegramVerify,
+);

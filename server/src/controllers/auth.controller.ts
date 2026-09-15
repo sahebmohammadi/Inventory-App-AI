@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import type { ChangePasswordInput, LoginInput, RegisterInput } from "@inventory/shared";
+import type { ChangePasswordInput, LoginInput, RegisterInput, TelegramVerifyInput } from "@inventory/shared";
 
 import { sendData } from "../lib/response.js";
 import { loginWithPassword } from "../services/auth/login.service.js";
@@ -7,6 +7,11 @@ import { changePassword as changePasswordService } from "../services/auth/passwo
 import { registerWithPassword } from "../services/auth/register.service.js";
 import { logout as logoutService, refreshSession } from "../services/auth/refresh.service.js";
 import { applySessionCookies, clearSessionCookies } from "../services/auth/session.service.js";
+import {
+  getTelegramSessionStatus,
+  startTelegramSession,
+  verifyTelegramCode,
+} from "../services/auth/telegramSession.service.js";
 import { toUserEntity } from "../services/auth/user.mapper.js";
 import { User } from "../models/user.model.js";
 import { AppError } from "../lib/AppError.js";
@@ -86,6 +91,44 @@ export async function me(req: Request, res: Response, next: NextFunction): Promi
       throw new AppError("UNAUTHORIZED", "Authentication required");
     }
     sendData(res, toUserEntity(user), 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function telegramSessionStart(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const session = await startTelegramSession();
+    sendData(res, session, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function telegramSessionStatus(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const status = await getTelegramSessionStatus(String(req.params.id));
+    sendData(res, status, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function telegramVerify(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { response, tokens } = await verifyTelegramCode(req.body as TelegramVerifyInput, req);
+    if (tokens) {
+      applySessionCookies(res, tokens);
+    }
+    sendData(res, response, 200);
   } catch (err) {
     next(err);
   }

@@ -1,5 +1,13 @@
 import { ROUTES } from "@inventory/shared";
-import type { LoginInput, RegisterInput, User } from "@inventory/shared";
+import type {
+  LoginInput,
+  RegisterInput,
+  TelegramSessionStartResponse,
+  TelegramSessionStatusResponse,
+  TelegramVerifyInput,
+  TelegramVerifyResponse,
+  User,
+} from "@inventory/shared";
 
 import { api } from "@/lib/api";
 
@@ -20,4 +28,25 @@ export async function me(): Promise<User> {
 
 export async function logout(): Promise<void> {
   await api.post(ROUTES.auth.logout);
+}
+
+export async function startTelegramSession(): Promise<TelegramSessionStartResponse> {
+  const res = await api.post<{ data: TelegramSessionStartResponse }>(ROUTES.auth.telegramSession);
+  return res.data.data;
+}
+
+export async function getTelegramSessionStatus(
+  sessionId: string,
+): Promise<TelegramSessionStatusResponse> {
+  const res = await api.get<{ data: TelegramSessionStatusResponse }>(
+    ROUTES.auth.telegramSessionStatus(sessionId),
+  );
+  return res.data.data;
+}
+
+export async function verifyTelegramCode(
+  input: TelegramVerifyInput,
+): Promise<TelegramVerifyResponse> {
+  const res = await api.post<{ data: TelegramVerifyResponse }>(ROUTES.auth.telegramVerify, input);
+  return res.data.data;
 }
