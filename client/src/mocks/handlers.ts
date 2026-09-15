@@ -1,6 +1,13 @@
 import { http, HttpResponse } from "msw";
 import type { HttpHandler } from "msw";
-import type { ErrorCode, LoginInput, RegisterInput, TelegramVerifyInput, User } from "@inventory/shared";
+import type {
+  ErrorCode,
+  LoginInput,
+  RegisterInput,
+  TelegramCompleteInput,
+  TelegramVerifyInput,
+  User,
+} from "@inventory/shared";
 
 /**
  * Generated from the /shared contract — the client's backend until VITE_API_MODE=live
@@ -21,16 +28,22 @@ interface MockTelegramSession {
   sessionId: string;
   createdAt: number;
   expiresAt: number;
-  status: "AWAITING_START" | "AWAITING_OTP" | "CONSUMED";
+  status: "AWAITING_START" | "AWAITING_OTP" | "AWAITING_PROFILE" | "CONSUMED";
+  prefillDisplayName?: string;
 }
 
 const telegramSessions = new Map<string, MockTelegramSession>();
 let nextTelegramSessionId = 1;
 const TELEGRAM_START_TTL_MS = 5 * 60 * 1000;
 const TELEGRAM_OTP_TTL_MS = 2 * 60 * 1000;
+const TELEGRAM_PROFILE_TTL_MS = 10 * 60 * 1000;
 /** Time-to-code, mirroring the real bot delivering `/start <nonce>` (client/CLAUDE.md mocks). */
 const TELEGRAM_AUTO_ADVANCE_MS = 3000;
+/** Known Telegram id — signs in immediately (auth PRD §4 step 4, case a). */
 const TELEGRAM_MOCK_CODE = "000000";
+/** Unrecognised Telegram id — advances to the profile step (auth PRD §4 step 4, case b). */
+const TELEGRAM_MOCK_NEW_CODE = "424242";
+const TELEGRAM_MOCK_PREFILL_NAME = "New Telegram Person";
 
 function buildTelegramUser(): User {
   const now = new Date().toISOString();
@@ -194,6 +207,9 @@ export const handlers: HttpHandler[] = [
         attemptsLeft: 3,
         resendsLeft: 3,
         resendAvailableAt: null,
+        ...(session.status === "AWAITING_PROFILE"
+          ? { prefill: { displayName: session.prefillDisplayName ?? "" } }
+          : {}),
       },
     });
   }),
@@ -208,12 +224,69 @@ export const handlers: HttpHandler[] = [
       });
     }
 
-    if (session.status !== "AWAITING_OTP" || body.code !== TELEGRAM_MOCK_CODE) {
+    if (session.status !== "AWAITING_OTP") {
       return HttpResponse.json(errorBody("OTP_INVALID", "Incorrect code"), { status: 401 });
     }
 
+    if (body.code === TELEGRAM_MOCK_CODE) {
+      session.status = "CONSUMED";
+      const user = buildTelegramUser();
+      currentUser = user;
+      setMockCsrfCookie();
+      return HttpResponse.json({ data: { status: "CONSUMED", user } });
+    }
+
+    if (body.code === TELEGRAM_MOCK_NEW_CODE) {
+      session.status = "AWAITING_PROFILE";
+      session.expiresAt = Date.now() + TELEGRAM_PROFILE_TTL_MS;
+      session.prefillDisplayName = TELEGRAM_MOCK_PREFILL_NAME;
+      return HttpResponse.json({
+        data: { status: "AWAITING_PROFILE", prefill: { displayName: TELEGRAM_MOCK_PREFILL_NAME } },
+      });
+    }
+
+    return HttpResponse.json(errorBody("OTP_INVALID", "Incorrect code"), { status: 401 });
+  }),
+
+  http.post("*/api/auth/telegram/complete", async ({ request }) => {
+    const body = (await request.json()) as TelegramCompleteInput;
+    const session = telegramSessions.get(body.sessionId);
+
+    if (!session || session.status !== "AWAITING_PROFILE" || Date.now() > session.expiresAt) {
+      return HttpResponse.json(errorBody("SESSION_EXPIRED", "This sign-in attempt has expired"), {
+        status: 401,
+      });
+    }
+
+    const email = body.email.trim().toLowerCase();
+    if (usersByEmail.has(email)) {
+      return HttpResponse.json(
+        errorBody("DUPLICATE_EMAIL", "An account with this email already exists"),
+        { status: 409 },
+      );
+    }
+
+    const isFirst = usersByEmail.size === 0;
+    const now = new Date().toISOString();
+    const user: User = {
+      _id: String(nextId++),
+      displayName: body.displayName,
+      email,
+      emailVerified: isFirst,
+      emailVerifiedAt: isFirst ? now : null,
+      hasPassword: false,
+      telegramId: 555_000_222,
+      telegramUsername: "new_mock_user",
+      role: isFirst ? "ADMIN" : "STAFF",
+      status: isFirst ? "ACTIVE" : "PENDING",
+      mustChangePassword: false,
+      statusChangedAt: null,
+      lastLoginAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    usersByEmail.set(email, { user, password: "" });
     session.status = "CONSUMED";
-    const user = buildTelegramUser();
     currentUser = user;
     setMockCsrfCookie();
 

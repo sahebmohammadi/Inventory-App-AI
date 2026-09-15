@@ -1,11 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LoginInput, RegisterInput, TelegramVerifyInput } from "@inventory/shared";
+import type {
+  LoginInput,
+  RegisterInput,
+  TelegramCompleteInput,
+  TelegramSessionStatusResponse,
+  TelegramVerifyInput,
+} from "@inventory/shared";
 
 import * as authApi from "./api";
 
 const POLLING_STATUSES = new Set(["AWAITING_START", "AWAITING_OTP"]);
 
 export const meQueryKey = ["auth", "me"] as const;
+
+export function telegramSessionQueryKey(sessionId: string | undefined) {
+  return ["auth", "telegram-session", sessionId] as const;
+}
 
 export function useMe() {
   return useQuery({
@@ -51,7 +61,7 @@ export function useStartTelegramSession() {
 /** Polls every 2s only while the handshake is still live (auth PRD §4 step 2). */
 export function useTelegramSessionStatus(sessionId: string | undefined) {
   return useQuery({
-    queryKey: ["auth", "telegram-session", sessionId],
+    queryKey: telegramSessionQueryKey(sessionId),
     queryFn: () => authApi.getTelegramSessionStatus(sessionId!),
     enabled: sessionId !== undefined,
     retry: false,
@@ -64,6 +74,26 @@ export function useVerifyTelegramCode() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: TelegramVerifyInput) => authApi.verifyTelegramCode(input),
+    onSuccess: (response, variables) => {
+      if (response.status === "CONSUMED") {
+        queryClient.setQueryData(meQueryKey, response.user);
+        return;
+      }
+      // AWAITING_PROFILE: reflect it immediately so the status poll (which never revisits
+      // this state) doesn't have to be relied on to move the UI to the profile step.
+      queryClient.setQueryData(
+        telegramSessionQueryKey(variables.sessionId),
+        (old: TelegramSessionStatusResponse | undefined) =>
+          old ? { ...old, status: response.status, prefill: response.prefill } : old,
+      );
+    },
+  });
+}
+
+export function useCompleteTelegramProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TelegramCompleteInput) => authApi.completeTelegramProfile(input),
     onSuccess: (response) => {
       if (response.status === "CONSUMED") {
         queryClient.setQueryData(meQueryKey, response.user);

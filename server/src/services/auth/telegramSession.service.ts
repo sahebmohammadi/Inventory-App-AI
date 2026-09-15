@@ -18,7 +18,7 @@ const START_TTL_MS = 5 * 60 * 1000;
 export const OTP_TTL_MS = 2 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 3;
 
-async function findLiveSession(sessionId: string): Promise<AuthSessionDoc | null> {
+export async function findLiveSession(sessionId: string): Promise<AuthSessionDoc | null> {
   const session = await AuthSession.findOne({ sessionIdHash: sha256Hex(sessionId) });
   if (!session || session.expiresAt.getTime() < Date.now()) {
     return null;

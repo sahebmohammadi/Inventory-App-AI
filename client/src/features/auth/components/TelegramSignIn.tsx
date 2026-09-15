@@ -12,6 +12,7 @@ import {
   useTelegramSessionStatus,
   useVerifyTelegramCode,
 } from "../hooks";
+import { TelegramProfileForm } from "./TelegramProfileForm";
 
 function isExpired(expiresAt: string): boolean {
   return new Date(expiresAt).getTime() <= Date.now();
@@ -78,10 +79,9 @@ export function TelegramSignIn() {
         onSuccess: (response) => {
           if (response.status === "CONSUMED") {
             navigate("/home", { replace: true });
-            return;
           }
-          setCodeError("We don't recognize this Telegram account yet.");
-          setCode("");
+          // AWAITING_PROFILE: the hook already updated the polled status, which drives the
+          // profile-form render below.
         },
         onError: (error) => {
           const errCode = isAxiosError(error) ? error.response?.data?.error?.code : undefined;
@@ -113,6 +113,19 @@ export function TelegramSignIn() {
 
   if (!sessionId || (statusQuery.isPending && !statusQuery.data)) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>;
+  }
+
+  if (status === "AWAITING_PROFILE") {
+    // The verify response doesn't carry the server's freshly-extended (10-minute) expiry, so
+    // this step ignores the stale AWAITING_OTP `expired` flag rather than misjudge it.
+    return (
+      <TelegramProfileForm
+        sessionId={sessionId}
+        prefillDisplayName={statusQuery.data?.prefill?.displayName ?? ""}
+        onSignedIn={() => navigate("/home", { replace: true })}
+        onStartOver={startOver}
+      />
+    );
   }
 
   if (expired) {

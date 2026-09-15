@@ -16,6 +16,7 @@ export interface AuthSessionAttrs {
   otpExpiresAt?: Date;
   attempts: number;
   resends: number;
+  completeAttempts: number;
   lastSentAt?: Date;
   expiresAt: Date;
   createdAt: Date;
@@ -42,6 +43,7 @@ const authSessionSchema = new Schema<AuthSessionAttrs>(
     otpExpiresAt: { type: Date },
     attempts: { type: Number, required: true, default: 0 },
     resends: { type: Number, required: true, default: 0 },
+    completeAttempts: { type: Number, required: true, default: 0 },
     lastSentAt: { type: Date },
     // TTL index: MongoDB sweeps documents past `expiresAt`, but every read path also checks
     // it directly — the sweep runs on its own interval and isn't a substitute for the check.

@@ -67,6 +67,28 @@ describe("Telegram sign-in tab", () => {
   );
 });
 
+describe("Telegram sign-in — unrecognised Telegram id", () => {
+  it(
+    "walks start panel -> code panel -> profile form -> signed-in",
+    async () => {
+      const user = userEvent.setup();
+      const input = await reachCodePanel();
+
+      await user.type(input, "424242");
+
+      const nameInput = await screen.findByRole("textbox", { name: /^name$/i });
+      expect(nameInput).toHaveValue("New Telegram Person");
+
+      await user.type(screen.getByRole("textbox", { name: /^email$/i }), "brandnew@example.com");
+      await user.click(screen.getByRole("button", { name: /continue/i }));
+
+      expect(await screen.findByText("brandnew@example.com")).toBeInTheDocument();
+      expect(screen.getByText("Signed in")).toBeInTheDocument();
+    },
+    OTP_PANEL_TIMEOUT + 5000,
+  );
+});
+
 describe("login tab memory", () => {
   it("opens the Telegram tab when ?tab=telegram is present", async () => {
     renderLoginPage("/login?tab=telegram");

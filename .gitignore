@@ -32,5 +32,8 @@ coverage/
 # Vite
 .vite/
 
+# Local mail files (console EmailService adapter)
+server/.mail/
+
 # TypeScript
 *.tsbuildinfo

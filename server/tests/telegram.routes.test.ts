@@ -1,16 +1,27 @@
 import mongoose from "mongoose";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../src/app.js";
 import { connectDb } from "../src/config/db.js";
+import { env } from "../src/config/env.js";
 import { AuthSession } from "../src/models/authSession.model.js";
 import { User } from "../src/models/user.model.js";
+import { setEmailService } from "../src/services/email/index.js";
+import { CapturingEmailService } from "./helpers/capturingEmailService.js";
 import { cookieHeader, parseCookies } from "./helpers.js";
 import { createTestBot, startUpdate } from "./helpers/telegramBot.js";
 
 const app = createApp();
 const LINKED_TELEGRAM_ID = 555_000_111;
+const UNKNOWN_TELEGRAM_ID = 555_000_222;
+
+let emailService: CapturingEmailService;
+
+beforeEach(() => {
+  emailService = new CapturingEmailService();
+  setEmailService(emailService);
+});
 
 function deepLinkNonce(deepLink: string): string {
   return new URL(deepLink).searchParams.get("start")!;
@@ -51,6 +62,25 @@ async function runBotStart(nonce: string, overrides: Partial<Parameters<typeof s
     startUpdate({ fromId: LINKED_TELEGRAM_ID, username: "theo_tg", firstName: "Theo", payload: nonce, ...overrides }),
   );
   return sent;
+}
+
+/** Drives a fresh Auth session through start -> bot /start -> verify for an unrecognised Telegram id. */
+async function startVerifyToProfile(
+  overrides: Partial<Parameters<typeof startUpdate>[0]> = {},
+): Promise<string> {
+  const start = await request(app).post("/api/auth/telegram/session").send();
+  const nonce = deepLinkNonce(start.body.data.deepLink);
+  const sent = await runBotStart(nonce, {
+    fromId: UNKNOWN_TELEGRAM_ID,
+    username: "nadia_tg",
+    firstName: "Nadia",
+    lastName: "New",
+    ...overrides,
+  });
+  const code = sent[0]!.text.match(/\d{6}/)![0];
+  const sessionId = start.body.data.sessionId as string;
+  await request(app).post("/api/auth/telegram/verify").send({ sessionId, code });
+  return sessionId;
 }
 
 describe("POST /api/auth/telegram/session", () => {
@@ -219,5 +249,106 @@ describe("POST /api/auth/telegram/verify", () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("SESSION_EXPIRED");
+  });
+
+  it("moves an unrecognised Telegram id to AWAITING_PROFILE with a prefill name, no cookies, and a 10-minute expiry", async () => {
+    const start = await request(app).post("/api/auth/telegram/session").send();
+    const nonce = deepLinkNonce(start.body.data.deepLink);
+    const sent = await runBotStart(nonce, {
+      fromId: UNKNOWN_TELEGRAM_ID,
+      username: "nadia_tg",
+      firstName: "Nadia",
+      lastName: "New",
+    });
+    const code = sent[0]!.text.match(/\d{6}/)![0];
+    const sessionId = start.body.data.sessionId as string;
+
+    const res = await request(app).post("/api/auth/telegram/verify").send({ sessionId, code });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("AWAITING_PROFILE");
+    expect(res.body.data.prefill.displayName).toBe("Nadia New");
+    expect(res.headers["set-cookie"]).toBeUndefined();
+
+    const session = await AuthSession.findOne({});
+    expect(session!.status).toBe("AWAITING_PROFILE");
+    const minutesLeft = (session!.expiresAt.getTime() - Date.now()) / 60_000;
+    expect(minutesLeft).toBeGreaterThan(9);
+    expect(minutesLeft).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("POST /api/auth/telegram/complete", () => {
+  it("creates exactly one STAFF + PENDING + unverified Account with Telegram set, signs in, and sends Email verification", async () => {
+    await seedLinkedUser();
+    const sessionId = await startVerifyToProfile();
+
+    const res = await request(app)
+      .post("/api/auth/telegram/complete")
+      .send({ sessionId, displayName: "Nadia New", email: "nadia@example.com" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("CONSUMED");
+    expect(res.body.data.user.email).toBe("nadia@example.com");
+    expect(res.body.data.user.role).toBe("STAFF");
+    expect(res.body.data.user.status).toBe("PENDING");
+    expect(res.body.data.user.emailVerified).toBe(false);
+    expect(res.body.data.user.telegramUsername).toBe("nadia_tg");
+
+    const cookies = parseCookies(res.headers["set-cookie"] as unknown as string[]);
+    expect(cookies.access_token).toBeTruthy();
+    expect(cookies.refresh_token).toBeTruthy();
+
+    expect(await User.countDocuments({ email: "nadia@example.com" })).toBe(1);
+    const created = await User.findOne({ email: "nadia@example.com" });
+    expect(created!.telegramId).toBe(UNKNOWN_TELEGRAM_ID);
+
+    expect(emailService.emailVerifications).toHaveLength(1);
+    expect(emailService.emailVerifications[0]!.to).toBe("nadia@example.com");
+    expect(emailService.emailVerifications[0]!.data.url.startsWith(env.CLIENT_ORIGIN)).toBe(true);
+  });
+
+  it("bootstraps the first account ever through Telegram as ADMIN + ACTIVE + verified, with no email sent", async () => {
+    const sessionId = await startVerifyToProfile();
+
+    const res = await request(app)
+      .post("/api/auth/telegram/complete")
+      .send({ sessionId, displayName: "First Person", email: "first@example.com" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.role).toBe("ADMIN");
+    expect(res.body.data.user.status).toBe("ACTIVE");
+    expect(res.body.data.user.emailVerified).toBe(true);
+    expect(emailService.emailVerifications).toHaveLength(0);
+  });
+
+  it("rejects complete outside AWAITING_PROFILE with SESSION_EXPIRED", async () => {
+    const start = await request(app).post("/api/auth/telegram/session").send();
+
+    const res = await request(app)
+      .post("/api/auth/telegram/complete")
+      .send({ sessionId: start.body.data.sessionId, displayName: "X Y", email: "xy@example.com" });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("SESSION_EXPIRED");
+  });
+
+  it("rate-limits complete after 5 attempts on the same Auth session", async () => {
+    await seedLinkedUser();
+    const sessionId = await startVerifyToProfile();
+
+    for (let i = 0; i < 5; i++) {
+      const res = await request(app)
+        .post("/api/auth/telegram/complete")
+        .send({ sessionId, displayName: "Nadia New", email: "theo@example.com" });
+      expect(res.body.error.code).toBe("DUPLICATE_EMAIL");
+    }
+
+    const sixth = await request(app)
+      .post("/api/auth/telegram/complete")
+      .send({ sessionId, displayName: "Nadia New", email: "theo@example.com" });
+
+    expect(sixth.status).toBe(429);
+    expect(sixth.body.error.code).toBe("RATE_LIMITED");
   });
 });

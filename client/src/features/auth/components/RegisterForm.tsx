@@ -101,6 +101,12 @@ export function RegisterForm() {
           Sign in
         </Link>
       </p>
+      <p className="text-center text-sm text-muted-foreground">
+        or{" "}
+        <Link to="/login?tab=telegram" className="text-primary underline-offset-4 hover:underline">
+          sign up with Telegram
+        </Link>
+      </p>
     </form>
   );
 }

@@ -1,5 +1,11 @@
 import type { NextFunction, Request, Response } from "express";
-import type { ChangePasswordInput, LoginInput, RegisterInput, TelegramVerifyInput } from "@inventory/shared";
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+  TelegramCompleteInput,
+  TelegramVerifyInput,
+} from "@inventory/shared";
 
 import { sendData } from "../lib/response.js";
 import { loginWithPassword } from "../services/auth/login.service.js";
@@ -7,6 +13,7 @@ import { changePassword as changePasswordService } from "../services/auth/passwo
 import { registerWithPassword } from "../services/auth/register.service.js";
 import { logout as logoutService, refreshSession } from "../services/auth/refresh.service.js";
 import { applySessionCookies, clearSessionCookies } from "../services/auth/session.service.js";
+import { completeTelegramProfile } from "../services/auth/telegramComplete.service.js";
 import {
   getTelegramSessionStatus,
   startTelegramSession,
@@ -125,6 +132,18 @@ export async function telegramSessionStatus(
 export async function telegramVerify(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const { response, tokens } = await verifyTelegramCode(req.body as TelegramVerifyInput, req);
+    if (tokens) {
+      applySessionCookies(res, tokens);
+    }
+    sendData(res, response, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function telegramComplete(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const { response, tokens } = await completeTelegramProfile(req.body as TelegramCompleteInput, req);
     if (tokens) {
       applySessionCookies(res, tokens);
     }

@@ -2,6 +2,8 @@ import { ROUTES } from "@inventory/shared";
 import type {
   LoginInput,
   RegisterInput,
+  TelegramCompleteInput,
+  TelegramCompleteResponse,
   TelegramSessionStartResponse,
   TelegramSessionStatusResponse,
   TelegramVerifyInput,
@@ -48,5 +50,15 @@ export async function verifyTelegramCode(
   input: TelegramVerifyInput,
 ): Promise<TelegramVerifyResponse> {
   const res = await api.post<{ data: TelegramVerifyResponse }>(ROUTES.auth.telegramVerify, input);
+  return res.data.data;
+}
+
+export async function completeTelegramProfile(
+  input: TelegramCompleteInput,
+): Promise<TelegramCompleteResponse> {
+  const res = await api.post<{ data: TelegramCompleteResponse }>(
+    ROUTES.auth.telegramComplete,
+    input,
+  );
   return res.data.data;
 }
