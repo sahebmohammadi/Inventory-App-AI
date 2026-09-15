@@ -3,7 +3,8 @@ import type { TelegramCompleteInput, TelegramCompleteResponse } from "@inventory
 
 import { env } from "../../config/env.js";
 import { AppError } from "../../lib/AppError.js";
-import { User } from "../../models/user.model.js";
+import { User, type UserDoc } from "../../models/user.model.js";
+import type { AuthSessionDoc } from "../../models/authSession.model.js";
 import { getEmailService } from "../email/index.js";
 import { resolveBootstrapAccountFields } from "./accountBootstrap.service.js";
 import { issueSession, type SessionTokens } from "./session.service.js";
@@ -14,10 +15,41 @@ import { issueVerificationToken } from "./verificationToken.service.js";
 const MAX_COMPLETE_ATTEMPTS = 5;
 
 /**
- * POST /auth/telegram/complete. Only case (i) from the spec — a brand-new email — lands
- * here; case (ii) (email belongs to a password-only Account, needs Link confirmation) and
- * case (iii) (409 TELEGRAM_ALREADY_LINKED) are a later ticket. An email that's already taken
- * is refused as `DUPLICATE_EMAIL` in the meantime, the same code password registration uses.
+ * Case (ii): the email belongs to an Account with no Linked Telegram. Issues no Device
+ * session — attaching Telegram happens only once someone clicks the link from that inbox
+ * (the anti-takeover control: knowing an email alone must never be enough to sign in as it).
+ */
+async function beginLinkConfirmation(
+  session: AuthSessionDoc,
+  account: UserDoc,
+): Promise<TelegramCompleteResponse> {
+  const rawToken = await issueVerificationToken(account._id, "TELEGRAM_LINK", {
+    telegramId: session.telegramId,
+    telegramUsername: session.telegramUsername,
+  });
+  const url = `${env.CLIENT_ORIGIN}/link-telegram?token=${rawToken}`;
+
+  await getEmailService().sendTelegramLinkConfirmation(account.email, {
+    displayName: account.displayName,
+    url,
+    telegramUsername: session.telegramUsername,
+  });
+
+  session.status = "AWAITING_EMAIL_CONFIRM";
+  await session.save();
+
+  const devMailUrl =
+    env.MAIL_DRIVER === "console" && env.NODE_ENV !== "production" ? url : undefined;
+
+  return { status: "AWAITING_EMAIL_CONFIRM", ...(devMailUrl ? { devMailUrl } : {}) };
+}
+
+/**
+ * POST /auth/telegram/complete. Case (i): a brand-new email creates the Account. Case (ii):
+ * the email belongs to a password-only Account — no sign-in yet, just a Link confirmation
+ * email. Case (iii): the email's Account already has a different Linked Telegram — refused
+ * outright, nothing created or sent (PRD Assumption 6: revealing the Account exists is
+ * accepted).
  */
 export async function completeTelegramProfile(
   input: TelegramCompleteInput,
@@ -40,8 +72,13 @@ export async function completeTelegramProfile(
 
   const existing = await User.findOne({ email: input.email });
   if (existing) {
-    await session.save();
-    throw new AppError("DUPLICATE_EMAIL", "An account with this email already exists");
+    if (existing.telegramId != null) {
+      await session.save();
+      throw new AppError("TELEGRAM_ALREADY_LINKED", "This account already has a different Linked Telegram");
+    }
+
+    const response = await beginLinkConfirmation(session, existing);
+    return { response, tokens: null };
   }
 
   const { isFirstAccount, fields } = await resolveBootstrapAccountFields();

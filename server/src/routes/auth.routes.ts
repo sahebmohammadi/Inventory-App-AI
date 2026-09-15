@@ -34,3 +34,8 @@ authRouter.post(
   validate(authSchemas.telegramCompleteSchema),
   authController.telegramComplete,
 );
+authRouter.post(
+  "/telegram/link/confirm",
+  validate(authSchemas.telegramLinkConfirmSchema),
+  authController.telegramLinkConfirm,
+);

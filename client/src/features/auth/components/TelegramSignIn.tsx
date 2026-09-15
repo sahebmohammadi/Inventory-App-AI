@@ -12,6 +12,7 @@ import {
   useTelegramSessionStatus,
   useVerifyTelegramCode,
 } from "../hooks";
+import { TelegramCheckInboxPanel } from "./TelegramCheckInboxPanel";
 import { TelegramProfileForm } from "./TelegramProfileForm";
 
 function isExpired(expiresAt: string): boolean {
@@ -44,6 +45,7 @@ export function TelegramSignIn() {
   const [deepLink, setDeepLink] = useState<string>();
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string>();
+  const [awaitingEmailConfirm, setAwaitingEmailConfirm] = useState<{ devMailUrl?: string }>();
 
   const startMutation = useStartTelegramSession();
   const statusQuery = useTelegramSessionStatus(sessionId);
@@ -67,6 +69,7 @@ export function TelegramSignIn() {
   function startOver() {
     setCode("");
     setCodeError(undefined);
+    setAwaitingEmailConfirm(undefined);
     requestSession();
   }
 
@@ -115,6 +118,12 @@ export function TelegramSignIn() {
     return <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>;
   }
 
+  if (awaitingEmailConfirm) {
+    return (
+      <TelegramCheckInboxPanel devMailUrl={awaitingEmailConfirm.devMailUrl} onStartOver={startOver} />
+    );
+  }
+
   if (status === "AWAITING_PROFILE") {
     // The verify response doesn't carry the server's freshly-extended (10-minute) expiry, so
     // this step ignores the stale AWAITING_OTP `expired` flag rather than misjudge it.
@@ -123,6 +132,7 @@ export function TelegramSignIn() {
         sessionId={sessionId}
         prefillDisplayName={statusQuery.data?.prefill?.displayName ?? ""}
         onSignedIn={() => navigate("/home", { replace: true })}
+        onAwaitingEmailConfirm={(devMailUrl) => setAwaitingEmailConfirm({ devMailUrl })}
         onStartOver={startOver}
       />
     );

@@ -4,6 +4,8 @@ import type {
   RegisterInput,
   TelegramCompleteInput,
   TelegramCompleteResponse,
+  TelegramLinkConfirmInput,
+  TelegramLinkConfirmResponse,
   TelegramSessionStartResponse,
   TelegramSessionStatusResponse,
   TelegramVerifyInput,
@@ -58,6 +60,16 @@ export async function completeTelegramProfile(
 ): Promise<TelegramCompleteResponse> {
   const res = await api.post<{ data: TelegramCompleteResponse }>(
     ROUTES.auth.telegramComplete,
+    input,
+  );
+  return res.data.data;
+}
+
+export async function confirmTelegramLink(
+  input: TelegramLinkConfirmInput,
+): Promise<TelegramLinkConfirmResponse> {
+  const res = await api.post<{ data: TelegramLinkConfirmResponse }>(
+    ROUTES.auth.telegramLinkConfirm,
     input,
   );
   return res.data.data;

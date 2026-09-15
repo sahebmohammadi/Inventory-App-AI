@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../src/app.js";
 import { connectDb } from "../src/config/db.js";
@@ -32,6 +32,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await Promise.all([User.deleteMany({}), AuthSession.deleteMany({})]);
 });
 
@@ -341,7 +342,7 @@ describe("POST /api/auth/telegram/complete", () => {
       const res = await request(app)
         .post("/api/auth/telegram/complete")
         .send({ sessionId, displayName: "Nadia New", email: "theo@example.com" });
-      expect(res.body.error.code).toBe("DUPLICATE_EMAIL");
+      expect(res.body.error.code).toBe("TELEGRAM_ALREADY_LINKED");
     }
 
     const sixth = await request(app)
@@ -350,5 +351,181 @@ describe("POST /api/auth/telegram/complete", () => {
 
     expect(sixth.status).toBe(429);
     expect(sixth.body.error.code).toBe("RATE_LIMITED");
+  });
+
+  it("refuses an email whose Account has a different Linked Telegram with 409 TELEGRAM_ALREADY_LINKED, creating and sending nothing", async () => {
+    await seedLinkedUser();
+    const sessionId = await startVerifyToProfile();
+
+    const res = await request(app)
+      .post("/api/auth/telegram/complete")
+      .send({ sessionId, displayName: "Nadia New", email: "theo@example.com" });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("TELEGRAM_ALREADY_LINKED");
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(await User.countDocuments({})).toBe(1);
+    expect(emailService.telegramLinkConfirmations).toHaveLength(0);
+  });
+
+  it("sends a Link confirmation for an email belonging to a password-only Account, setting no cookies", async () => {
+    const passwordUser = await User.create({
+      displayName: "Priya Password",
+      email: "priya@example.com",
+      passwordHash: "not-a-real-hash",
+      role: "STAFF",
+      status: "ACTIVE",
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+      mustChangePassword: false,
+      statusChangedAt: null,
+      statusChangedBy: null,
+      lastLoginAt: null,
+    });
+    const sessionId = await startVerifyToProfile();
+
+    const res = await request(app)
+      .post("/api/auth/telegram/complete")
+      .send({ sessionId, displayName: "Nadia New", email: "priya@example.com" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("AWAITING_EMAIL_CONFIRM");
+    expect(res.headers["set-cookie"]).toBeUndefined();
+
+    expect(emailService.telegramLinkConfirmations).toHaveLength(1);
+    const sent = emailService.telegramLinkConfirmations[0]!;
+    expect(sent.to).toBe("priya@example.com");
+    expect(sent.data.url.startsWith(env.CLIENT_ORIGIN)).toBe(true);
+    expect(res.body.data.devMailUrl).toBe(sent.data.url);
+
+    const unchanged = await User.findById(passwordUser._id);
+    expect(unchanged!.telegramId).toBeUndefined();
+
+    expect((await AuthSession.findOne({}))!.status).toBe("AWAITING_EMAIL_CONFIRM");
+  });
+});
+
+describe("POST /api/auth/telegram/link/confirm", () => {
+  async function requestLinkConfirmation(email = "priya@example.com") {
+    await User.create({
+      displayName: "Priya Password",
+      email,
+      passwordHash: "not-a-real-hash",
+      role: "STAFF",
+      status: "ACTIVE",
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+      mustChangePassword: false,
+      statusChangedAt: null,
+      statusChangedBy: null,
+      lastLoginAt: null,
+    });
+    const sessionId = await startVerifyToProfile();
+    await request(app)
+      .post("/api/auth/telegram/complete")
+      .send({ sessionId, displayName: "Nadia New", email });
+
+    const sent = emailService.telegramLinkConfirmations.at(-1)!;
+    const token = new URL(sent.data.url).searchParams.get("token")!;
+    return { token, email };
+  }
+
+  it("attaches Telegram, returns { linked: true }, issues no Device session, and does not change email verification", async () => {
+    const { token, email } = await requestLinkConfirmation();
+
+    const res = await request(app).post("/api/auth/telegram/link/confirm").send({ token });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ linked: true });
+    expect(res.headers["set-cookie"]).toBeUndefined();
+
+    const account = await User.findOne({ email });
+    expect(account!.telegramId).toBe(UNKNOWN_TELEGRAM_ID);
+    expect(account!.telegramUsername).toBe("nadia_tg");
+    expect(account!.emailVerified).toBe(true);
+  });
+
+  it("reaches the same Account as password sign-in once Telegram signs in after confirmation", async () => {
+    const { token, email } = await requestLinkConfirmation();
+    await request(app).post("/api/auth/telegram/link/confirm").send({ token });
+    const account = await User.findOne({ email });
+
+    const start = await request(app).post("/api/auth/telegram/session").send();
+    const nonce = deepLinkNonce(start.body.data.deepLink);
+    const sent = await runBotStart(nonce, { fromId: UNKNOWN_TELEGRAM_ID, username: "nadia_tg" });
+    const code = sent[0]!.text.match(/\d{6}/)![0];
+
+    const verifyRes = await request(app)
+      .post("/api/auth/telegram/verify")
+      .send({ sessionId: start.body.data.sessionId, code });
+
+    expect(verifyRes.body.data.status).toBe("CONSUMED");
+    expect(verifyRes.body.data.user._id).toBe(String(account!._id));
+  });
+
+  it("returns TOKEN_INVALID for a reused or unknown token", async () => {
+    const { token } = await requestLinkConfirmation();
+
+    const first = await request(app).post("/api/auth/telegram/link/confirm").send({ token });
+    expect(first.status).toBe(200);
+
+    const reused = await request(app).post("/api/auth/telegram/link/confirm").send({ token });
+    expect(reused.status).toBe(401);
+    expect(reused.body.error.code).toBe("TOKEN_INVALID");
+
+    const unknown = await request(app)
+      .post("/api/auth/telegram/link/confirm")
+      .send({ token: "not-a-real-token" });
+    expect(unknown.status).toBe(401);
+    expect(unknown.body.error.code).toBe("TOKEN_INVALID");
+  });
+
+  it("returns TOKEN_EXPIRED after 30 minutes", async () => {
+    const { token } = await requestLinkConfirmation();
+    vi.setSystemTime(Date.now() + 30 * 60 * 1000 + 1000);
+
+    const res = await request(app).post("/api/auth/telegram/link/confirm").send({ token });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("TOKEN_EXPIRED");
+  });
+
+  it("returns TELEGRAM_ALREADY_LINKED and changes nothing if the target Account gained a Linked Telegram since the email was sent", async () => {
+    const { token, email } = await requestLinkConfirmation();
+    const account = await User.findOne({ email });
+    account!.telegramId = 999_888_777;
+    await account!.save();
+
+    const res = await request(app).post("/api/auth/telegram/link/confirm").send({ token });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("TELEGRAM_ALREADY_LINKED");
+    const unchanged = await User.findOne({ email });
+    expect(unchanged!.telegramId).toBe(999_888_777);
+  });
+
+  it("returns TELEGRAM_ALREADY_LINKED if the Telegram id was linked to another Account since the email was sent", async () => {
+    const { token, email } = await requestLinkConfirmation();
+    await User.create({
+      displayName: "Someone Else",
+      email: "else@example.com",
+      telegramId: UNKNOWN_TELEGRAM_ID,
+      telegramUsername: "nadia_tg",
+      role: "STAFF",
+      status: "ACTIVE",
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+      mustChangePassword: false,
+      statusChangedAt: null,
+      statusChangedBy: null,
+      lastLoginAt: null,
+    });
+
+    const res = await request(app).post("/api/auth/telegram/link/confirm").send({ token });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("TELEGRAM_ALREADY_LINKED");
+    const unchanged = await User.findOne({ email });
+    expect(unchanged!.telegramId).toBeUndefined();
   });
 });

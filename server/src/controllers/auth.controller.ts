@@ -4,6 +4,7 @@ import type {
   LoginInput,
   RegisterInput,
   TelegramCompleteInput,
+  TelegramLinkConfirmInput,
   TelegramVerifyInput,
 } from "@inventory/shared";
 
@@ -14,6 +15,7 @@ import { registerWithPassword } from "../services/auth/register.service.js";
 import { logout as logoutService, refreshSession } from "../services/auth/refresh.service.js";
 import { applySessionCookies, clearSessionCookies } from "../services/auth/session.service.js";
 import { completeTelegramProfile } from "../services/auth/telegramComplete.service.js";
+import { confirmTelegramLink } from "../services/auth/telegramLinkConfirm.service.js";
 import {
   getTelegramSessionStatus,
   startTelegramSession,
@@ -147,6 +149,19 @@ export async function telegramComplete(req: Request, res: Response, next: NextFu
     if (tokens) {
       applySessionCookies(res, tokens);
     }
+    sendData(res, response, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function telegramLinkConfirm(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const response = await confirmTelegramLink((req.body as TelegramLinkConfirmInput).token);
     sendData(res, response, 200);
   } catch (err) {
     next(err);

@@ -21,14 +21,20 @@ interface TelegramProfileFormProps {
   sessionId: string;
   prefillDisplayName: string;
   onSignedIn: () => void;
+  onAwaitingEmailConfirm: (devMailUrl?: string) => void;
   onStartOver: () => void;
 }
 
-/** Profile-completion step for an unrecognised Telegram id (auth PRD §4 step 5, case i). */
+/**
+ * Profile-completion step for an unrecognised Telegram id (auth PRD §4 step 5): case (i) a
+ * brand-new email signs in directly, case (ii) an email with no Linked Telegram waits on a
+ * Link confirmation email, case (iii) an email with a different Linked Telegram is refused.
+ */
 export function TelegramProfileForm({
   sessionId,
   prefillDisplayName,
   onSignedIn,
+  onAwaitingEmailConfirm,
   onStartOver,
 }: TelegramProfileFormProps) {
   const completeMutation = useCompleteTelegramProfile();
@@ -50,12 +56,17 @@ export function TelegramProfileForm({
         onSuccess: (response) => {
           if (response.status === "CONSUMED") {
             onSignedIn();
+            return;
           }
+          onAwaitingEmailConfirm(response.devMailUrl);
         },
         onError: (error) => {
           const code = isAxiosError(error) ? error.response?.data?.error?.code : undefined;
-          if (code === "DUPLICATE_EMAIL") {
-            setError("email", { message: "An account with this email already exists." });
+          if (code === "TELEGRAM_ALREADY_LINKED") {
+            setError("email", {
+              message:
+                "This account already has a different Linked Telegram. Ask an admin to unlink it.",
+            });
             return;
           }
           if (code === "SESSION_EXPIRED" || code === "RATE_LIMITED") {

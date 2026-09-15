@@ -3,6 +3,7 @@ import type {
   LoginInput,
   RegisterInput,
   TelegramCompleteInput,
+  TelegramLinkConfirmInput,
   TelegramSessionStatusResponse,
   TelegramVerifyInput,
 } from "@inventory/shared";
@@ -99,6 +100,12 @@ export function useCompleteTelegramProfile() {
         queryClient.setQueryData(meQueryKey, response.user);
       }
     },
+  });
+}
+
+export function useConfirmTelegramLink() {
+  return useMutation({
+    mutationFn: (input: TelegramLinkConfirmInput) => authApi.confirmTelegramLink(input),
   });
 }
 

@@ -5,6 +5,7 @@ import type {
   LoginInput,
   RegisterInput,
   TelegramCompleteInput,
+  TelegramLinkConfirmInput,
   TelegramVerifyInput,
   User,
 } from "@inventory/shared";
@@ -44,6 +45,21 @@ const TELEGRAM_MOCK_CODE = "000000";
 /** Unrecognised Telegram id — advances to the profile step (auth PRD §4 step 4, case b). */
 const TELEGRAM_MOCK_NEW_CODE = "424242";
 const TELEGRAM_MOCK_PREFILL_NAME = "New Telegram Person";
+const TELEGRAM_MOCK_NEW_TELEGRAM_ID = 555_000_222;
+const TELEGRAM_MOCK_NEW_TELEGRAM_USERNAME = "new_mock_user";
+
+interface MockTelegramLinkToken {
+  email: string;
+  telegramId: number;
+  telegramUsername?: string;
+  expiresAt: number;
+  usedAt: number | null;
+}
+
+const telegramLinkTokens = new Map<string, MockTelegramLinkToken>();
+let nextTelegramLinkTokenId = 1;
+/** Mirrors the 30-minute TTL from auth PRD §3.7's token table. */
+const TELEGRAM_LINK_TTL_MS = 30 * 60 * 1000;
 
 function buildTelegramUser(): User {
   const now = new Date().toISOString();
@@ -80,6 +96,39 @@ function clearMockCsrfCookie(): void {
   if (typeof document !== "undefined") {
     document.cookie = "csrf_token=; path=/; max-age=0";
   }
+}
+
+/**
+ * Test-only seam: seeds an Account directly into the mock's in-memory store, without a round
+ * trip through register/login, so component tests can set up "an Account with no Linked
+ * Telegram" or "an Account with a different Linked Telegram" in one call.
+ */
+export function seedMockAccount(input: {
+  displayName: string;
+  email: string;
+  telegramId?: number;
+  telegramUsername?: string;
+}): void {
+  const email = input.email.trim().toLowerCase();
+  const now = new Date().toISOString();
+  const user: User = {
+    _id: String(nextId++),
+    displayName: input.displayName,
+    email,
+    emailVerified: true,
+    emailVerifiedAt: now,
+    hasPassword: true,
+    telegramId: input.telegramId,
+    telegramUsername: input.telegramUsername,
+    role: "STAFF",
+    status: "ACTIVE",
+    mustChangePassword: false,
+    statusChangedAt: null,
+    lastLoginAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  usersByEmail.set(email, { user, password: "mock-password" });
 }
 
 function buildUser(displayName: string, email: string, isFirst: boolean): User {
@@ -259,11 +308,33 @@ export const handlers: HttpHandler[] = [
     }
 
     const email = body.email.trim().toLowerCase();
-    if (usersByEmail.has(email)) {
-      return HttpResponse.json(
-        errorBody("DUPLICATE_EMAIL", "An account with this email already exists"),
-        { status: 409 },
-      );
+    const existing = usersByEmail.get(email);
+
+    if (existing) {
+      if (existing.user.telegramId != null) {
+        return HttpResponse.json(
+          errorBody("TELEGRAM_ALREADY_LINKED", "This account already has a linked Telegram account"),
+          { status: 409 },
+        );
+      }
+
+      const token = `mock-telegram-link-token-${nextTelegramLinkTokenId++}`;
+      const now = Date.now();
+      telegramLinkTokens.set(token, {
+        email,
+        telegramId: TELEGRAM_MOCK_NEW_TELEGRAM_ID,
+        telegramUsername: TELEGRAM_MOCK_NEW_TELEGRAM_USERNAME,
+        expiresAt: now + TELEGRAM_LINK_TTL_MS,
+        usedAt: null,
+      });
+      session.status = "CONSUMED";
+
+      return HttpResponse.json({
+        data: {
+          status: "AWAITING_EMAIL_CONFIRM",
+          devMailUrl: `${location.origin}/link-telegram?token=${token}`,
+        },
+      });
     }
 
     const isFirst = usersByEmail.size === 0;
@@ -275,8 +346,8 @@ export const handlers: HttpHandler[] = [
       emailVerified: isFirst,
       emailVerifiedAt: isFirst ? now : null,
       hasPassword: false,
-      telegramId: 555_000_222,
-      telegramUsername: "new_mock_user",
+      telegramId: TELEGRAM_MOCK_NEW_TELEGRAM_ID,
+      telegramUsername: TELEGRAM_MOCK_NEW_TELEGRAM_USERNAME,
       role: isFirst ? "ADMIN" : "STAFF",
       status: isFirst ? "ACTIVE" : "PENDING",
       mustChangePassword: false,
@@ -292,6 +363,58 @@ export const handlers: HttpHandler[] = [
 
     return HttpResponse.json({ data: { status: "CONSUMED", user } });
   }),
+
+  http.post("*/api/auth/telegram/link/confirm", async ({ request }) => {
+    const body = (await request.json()) as TelegramLinkConfirmInput;
+    const record = telegramLinkTokens.get(body.token);
+
+    if (!record || record.usedAt !== null) {
+      return HttpResponse.json(errorBody("TOKEN_INVALID", "This confirmation link is invalid"), {
+        status: 401,
+      });
+    }
+
+    if (Date.now() > record.expiresAt) {
+      return HttpResponse.json(errorBody("TOKEN_EXPIRED", "This confirmation link has expired"), {
+        status: 401,
+      });
+    }
+
+    const stored = usersByEmail.get(record.email);
+    if (!stored) {
+      return HttpResponse.json(errorBody("TOKEN_INVALID", "This confirmation link is invalid"), {
+        status: 401,
+      });
+    }
+
+    if (stored.user.telegramId != null) {
+      return HttpResponse.json(
+        errorBody("TELEGRAM_ALREADY_LINKED", "This account already has a linked Telegram account"),
+        { status: 409 },
+      );
+    }
+
+    const claimedByAnother = [...usersByEmail.values()].some(
+      (candidate) =>
+        candidate.user.telegramId === record.telegramId && candidate.user.email !== record.email,
+    );
+    if (claimedByAnother) {
+      return HttpResponse.json(
+        errorBody("TELEGRAM_ALREADY_LINKED", "This Telegram account is already linked elsewhere"),
+        { status: 409 },
+      );
+    }
+
+    record.usedAt = Date.now();
+    stored.user = {
+      ...stored.user,
+      telegramId: record.telegramId,
+      telegramUsername: record.telegramUsername,
+    };
+    usersByEmail.set(record.email, stored);
+
+    return HttpResponse.json({ data: { linked: true } });
+  }),
 ];
 
 /** Clears in-memory mock state between tests — `server.resetHandlers()` alone doesn't. */
@@ -301,5 +424,7 @@ export function resetMockState(): void {
   usersByEmail.clear();
   telegramSessions.clear();
   nextTelegramSessionId = 1;
+  telegramLinkTokens.clear();
+  nextTelegramLinkTokenId = 1;
   clearMockCsrfCookie();
 }
