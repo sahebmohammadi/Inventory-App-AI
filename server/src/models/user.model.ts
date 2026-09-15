@@ -1,0 +1,69 @@
+import { Schema, model, type HydratedDocument, type Types } from "mongoose";
+import type { AccountStatus, Role } from "@inventory/shared";
+
+import { AppError } from "../lib/AppError.js";
+
+export interface UserAttrs {
+  displayName: string;
+  email: string;
+  emailVerified: boolean;
+  emailVerifiedAt: Date | null;
+  passwordHash?: string;
+  telegramId?: number;
+  telegramUsername?: string;
+  role: Role;
+  status: AccountStatus;
+  mustChangePassword: boolean;
+  statusReason?: string;
+  statusChangedAt: Date | null;
+  statusChangedBy: Types.ObjectId | null;
+  lastLoginAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type UserDoc = HydratedDocument<UserAttrs>;
+
+const userSchema = new Schema<UserAttrs>(
+  {
+    displayName: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    emailVerified: { type: Boolean, required: true, default: false },
+    emailVerifiedAt: { type: Date, default: null },
+    passwordHash: { type: String },
+    telegramId: { type: Number, unique: true, sparse: true },
+    telegramUsername: { type: String },
+    role: { type: String, enum: ["ADMIN", "STAFF"], required: true, default: "STAFF" },
+    status: {
+      type: String,
+      enum: ["PENDING", "ACTIVE", "REJECTED"],
+      required: true,
+      default: "PENDING",
+    },
+    mustChangePassword: { type: Boolean, required: true, default: false },
+    statusReason: { type: String, maxlength: 300 },
+    statusChangedAt: { type: Date, default: null },
+    statusChangedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    lastLoginAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+);
+
+/**
+ * Credential invariant (PRD §3.2): every user holds at least one of passwordHash/telegramId.
+ * `pre("validate")` runs on both `.save()` and `Model.create()`, before Mongoose's own
+ * required-field checks, so this fires no matter which entry point is used.
+ */
+userSchema.pre("validate", function () {
+  if (!this.passwordHash && this.telegramId == null) {
+    throw new AppError("LAST_CREDENTIAL", "A user must have at least one sign-in credential");
+  }
+});
+
+export const User = model<UserAttrs>("User", userSchema);

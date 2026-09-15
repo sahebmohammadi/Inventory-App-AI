@@ -1,0 +1,23 @@
+import { ROUTES } from "@inventory/shared";
+import type { LoginInput, RegisterInput, User } from "@inventory/shared";
+
+import { api } from "@/lib/api";
+
+export async function register(input: RegisterInput): Promise<User> {
+  const res = await api.post<{ data: User }>(ROUTES.auth.register, input);
+  return res.data.data;
+}
+
+export async function login(input: LoginInput): Promise<User> {
+  const res = await api.post<{ data: User }>(ROUTES.auth.login, input);
+  return res.data.data;
+}
+
+export async function me(): Promise<User> {
+  const res = await api.get<{ data: User }>(ROUTES.auth.me);
+  return res.data.data;
+}
+
+export async function logout(): Promise<void> {
+  await api.post(ROUTES.auth.logout);
+}

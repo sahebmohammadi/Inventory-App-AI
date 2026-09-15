@@ -1,0 +1,74 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { authSchemas } from "@inventory/shared";
+import type { LoginInput } from "@inventory/shared";
+import { isAxiosError } from "axios";
+import { useForm } from "react-hook-form";
+import { Link, useNavigate } from "react-router";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+import { useLogin } from "../hooks";
+
+export function LoginForm() {
+  const navigate = useNavigate();
+  const loginMutation = useLogin();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginInput>({
+    resolver: zodResolver(authSchemas.loginSchema),
+  });
+
+  const onSubmit = handleSubmit((values) => {
+    loginMutation.mutate(values, {
+      onSuccess: () => navigate("/home", { replace: true }),
+      onError: (error) => {
+        const code = isAxiosError(error) ? error.response?.data?.error?.code : undefined;
+
+        if (code === "INVALID_CREDENTIALS") {
+          setError("password", { message: "Incorrect email or password." });
+          return;
+        }
+        if (code === "ACCOUNT_LOCKED") {
+          toast.error("Too many failed attempts. Try again in a few minutes.");
+          return;
+        }
+        toast.error("Could not sign in. Please try again.");
+      },
+    });
+  });
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" type="email" autoComplete="email" {...register("email")} />
+        {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="password">Password</Label>
+        <Input
+          id="password"
+          type="password"
+          autoComplete="current-password"
+          {...register("password")}
+        />
+        {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
+      </div>
+      <Button type="submit" disabled={isSubmitting}>
+        Sign in
+      </Button>
+      <p className="text-center text-sm text-muted-foreground">
+        Don&apos;t have an account?{" "}
+        <Link to="/register" className="text-primary underline-offset-4 hover:underline">
+          Sign up
+        </Link>
+      </p>
+    </form>
+  );
+}

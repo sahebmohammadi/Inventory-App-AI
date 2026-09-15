@@ -1,8 +1,11 @@
 import { createBrowserRouter } from "react-router";
 
+import { HomePage } from "@/features/auth/pages/HomePage";
+import { LoginPage } from "@/features/auth/pages/LoginPage";
+import { RegisterPage } from "@/features/auth/pages/RegisterPage";
+
 import { Layout } from "./layout";
 
-/** One placeholder route until Task 1a adds /login, /register, etc. */
 export const router = createBrowserRouter([
   {
     element: <Layout />,
@@ -11,6 +14,9 @@ export const router = createBrowserRouter([
         index: true,
         element: <div>Inventory Manager — scaffold boots.</div>,
       },
+      { path: "login", element: <LoginPage /> },
+      { path: "register", element: <RegisterPage /> },
+      { path: "home", element: <HomePage /> },
     ],
   },
 ]);

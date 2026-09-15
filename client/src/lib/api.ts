@@ -1,10 +1,59 @@
-import axios from "axios";
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { ROUTES } from "@inventory/shared";
 
 /**
- * Cookies + CSRF + the 401 -> refresh -> retry -> redirect chain live here once Task 1a
- * lands. Feature code should never deal with tokens directly (client/CLAUDE.md).
+ * Cookies + CSRF + the 401 -> refresh -> retry -> redirect chain live here (client/CLAUDE.md).
+ * Feature code never deals with tokens directly, and never reads the X-Access-Token /
+ * X-Refresh-Token response headers — those exist only for non-browser clients.
  */
 export const api = axios.create({
   baseURL: `${import.meta.env.VITE_APP_URL}/api`,
   withCredentials: true,
 });
+
+function getCookie(name: string): string | undefined {
+  const value = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))?.[1];
+  return value ? decodeURIComponent(value) : undefined;
+}
+
+const UNSAFE_METHODS = new Set(["post", "put", "patch", "delete"]);
+
+api.interceptors.request.use((config) => {
+  if (config.method && UNSAFE_METHODS.has(config.method.toLowerCase())) {
+    const csrfToken = getCookie("csrf_token");
+    if (csrfToken) {
+      config.headers["X-CSRF-Token"] = csrfToken;
+    }
+  }
+  return config;
+});
+
+type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
+
+// De-dupes concurrent refresh attempts so a burst of 401s only triggers one refresh call.
+let refreshPromise: Promise<unknown> | null = null;
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const config = error.config as RetriableConfig | undefined;
+    const isRefreshCall = config?.url?.includes(ROUTES.auth.refresh);
+
+    if (error.response?.status !== 401 || !config || config._retried || isRefreshCall) {
+      throw error;
+    }
+
+    config._retried = true;
+
+    try {
+      refreshPromise ??= api.post(ROUTES.auth.refresh).finally(() => {
+        refreshPromise = null;
+      });
+      await refreshPromise;
+      return api(config);
+    } catch {
+      window.location.assign("/login");
+      throw error;
+    }
+  },
+);

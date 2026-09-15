@@ -37,7 +37,7 @@ Blocks everything else. Sub-PRD: `06`.
 
 Sub-PRD: `01`. Nothing else is reachable without this.
 
-- [ ] **Task 1a — Email/password auth**
+- [x] **Task 1a — Email/password auth**
   - Server: `User` model + credential invariant (pre-save hook), register/login/
     change-password, `issueSession(user, req)`, cookies + CSRF.
   - Client: `/login` (email tab), `/register`.

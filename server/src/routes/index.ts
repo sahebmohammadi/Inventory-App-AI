@@ -1,4 +1,8 @@
 import { Router } from "express";
 
-/** Aggregates every domain router. Empty until Phase 1 mounts /auth. */
+import { authRouter } from "./auth.routes.js";
+
+/** Aggregates every domain router. */
 export const router = Router();
+
+router.use("/auth", authRouter);

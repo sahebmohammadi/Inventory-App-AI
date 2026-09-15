@@ -12,7 +12,13 @@ export function createApp(): Express {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
+  app.use(
+    cors({
+      origin: env.CLIENT_ORIGIN,
+      credentials: true,
+      exposedHeaders: ["X-Access-Token", "X-Refresh-Token"],
+    }),
+  );
   app.use(express.json());
   app.use(cookieParser());
 

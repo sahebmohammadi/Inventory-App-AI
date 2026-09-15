@@ -1,0 +1,30 @@
+import type { NextFunction, Request, Response } from "express";
+import type { ZodType } from "zod";
+
+import { AppError } from "../lib/AppError.js";
+
+type ValidationSource = "body" | "query";
+
+/**
+ * The only place request input is checked against a schema — always one imported from
+ * `/shared`, never a hand-rolled parallel check (root CLAUDE.md). Normalizes `req[source]`
+ * to the parsed result so downstream code sees trimmed/lowercased/coerced values.
+ */
+export function validate<T>(schema: ZodType<T>, source: ValidationSource = "body") {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const target = source === "body" ? req.body : req.query;
+    const result = schema.safeParse(target);
+
+    if (!result.success) {
+      next(new AppError("VALIDATION_ERROR", "Validation failed", result.error.flatten()));
+      return;
+    }
+
+    if (source === "body") {
+      req.body = result.data;
+    } else {
+      req.query = result.data as typeof req.query;
+    }
+    next();
+  };
+}
