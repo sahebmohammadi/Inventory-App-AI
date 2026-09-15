@@ -33,6 +33,7 @@ export function RegisterForm() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
+    mode: "onBlur",
   });
 
   const onSubmit = handleSubmit(({ displayName, email, password }) => {

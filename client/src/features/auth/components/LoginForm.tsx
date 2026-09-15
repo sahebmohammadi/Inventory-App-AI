@@ -22,6 +22,7 @@ export function LoginForm() {
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({
     resolver: zodResolver(authSchemas.loginSchema),
+    mode: "onBlur",
   });
 
   const onSubmit = handleSubmit((values) => {
