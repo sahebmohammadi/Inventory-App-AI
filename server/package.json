@@ -9,7 +9,8 @@
     "start": "tsx src/index.ts",
     "lint": "eslint .",
     "test": "vitest run",
-    "seed": "tsx src/seed/index.ts"
+    "seed": "tsx src/seed/index.ts",
+    "secrets": "tsx src/scripts/generateSecrets.ts"
   },
   "dependencies": {
     "@inventory/shared": "*",
