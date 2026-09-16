@@ -46,7 +46,7 @@ Sub-PRD: `01`. Nothing else is reachable without this.
     STAFF active+verified (fake seed-only `telegramId`) · STAFF pending+verified ·
     STAFF pending+unverified · STAFF rejected. Passwords pre-hashed, bcrypt cost 12.
 
-- [ ] **Task 1b — Telegram sign-in**
+- [x] **Task 1b — Telegram sign-in**
   - Server: `AuthSession` state machine, bot long-polling handler, OTP issue/verify.
   - Client: Telegram tab (deep link/QR/OTP input), profile-completion step,
     email-confirm-link page.

@@ -12,7 +12,7 @@ import { setTelegramSender } from "../src/services/telegram/telegramSender.js";
 import { CapturingEmailService } from "./helpers/capturingEmailService.js";
 import { CapturingTelegramSender } from "./helpers/capturingTelegramSender.js";
 import { cookieHeader, parseCookies } from "./helpers.js";
-import { createTestBot, startUpdate } from "./helpers/telegramBot.js";
+import { cancelUpdate, createTestBot, startUpdate } from "./helpers/telegramBot.js";
 
 const app = createApp();
 const LINKED_TELEGRAM_ID = 555_000_111;
@@ -204,6 +204,45 @@ describe("bot /start <nonce>", () => {
     const firstPoll = await request(app).get(`/api/auth/telegram/session/${first.body.data.sessionId}`);
     expect(firstPoll.status).toBe(401);
     expect(firstPoll.body.error.code).toBe("SESSION_EXPIRED");
+  });
+});
+
+describe("bot bare /start", () => {
+  it("replies with sign-in instructions and changes no Auth session", async () => {
+    const { bot, sent } = createTestBot();
+    await bot.handleUpdate(startUpdate({ fromId: LINKED_TELEGRAM_ID, username: "theo_tg" }));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text.toLowerCase()).toContain("sign in with telegram");
+    expect(await AuthSession.countDocuments({})).toBe(0);
+  });
+});
+
+describe("bot /cancel", () => {
+  it("deletes the live Auth session bound to the Telegram id, confirms in chat, and expires the next poll", async () => {
+    const start = await request(app).post("/api/auth/telegram/session").send();
+    await runBotStart(deepLinkNonce(start.body.data.deepLink));
+    expect(await AuthSession.countDocuments({})).toBe(1);
+
+    const { bot, sent } = createTestBot();
+    await bot.handleUpdate(cancelUpdate({ fromId: LINKED_TELEGRAM_ID, username: "theo_tg" }));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text.toLowerCase()).toContain("cancelled");
+    expect(await AuthSession.countDocuments({})).toBe(0);
+
+    const poll = await request(app).get(`/api/auth/telegram/session/${start.body.data.sessionId}`);
+    expect(poll.status).toBe(401);
+    expect(poll.body.error.code).toBe("SESSION_EXPIRED");
+  });
+
+  it("replies harmlessly when there is nothing live to cancel", async () => {
+    const { bot, sent } = createTestBot();
+    await bot.handleUpdate(cancelUpdate({ fromId: UNKNOWN_TELEGRAM_ID }));
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text.toLowerCase()).toContain("nothing to cancel");
+    expect(await AuthSession.countDocuments({})).toBe(0);
   });
 });
 

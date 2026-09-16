@@ -1,4 +1,4 @@
-import { startBotPolling } from "./bot/bot.js";
+import { startBotPolling, startBotWebhook } from "./bot/bot.js";
 import { createApp } from "./app.js";
 import { connectDb } from "./config/db.js";
 import { env } from "./config/env.js";
@@ -6,7 +6,16 @@ import { env } from "./config/env.js";
 async function main(): Promise<void> {
   await connectDb();
 
-  const app = createApp();
+  // Webhook registration has to happen before `createApp` builds the router, so the webhook
+  // route is only ever mounted alongside a live, initialized bot (see routes/index.ts).
+  let telegramWebhookBot;
+  try {
+    telegramWebhookBot = await startBotWebhook();
+  } catch (err) {
+    console.error("Failed to register Telegram webhook:", err);
+  }
+
+  const app = createApp({ telegramWebhookBot });
   app.listen(env.PORT, () => {
     console.log(`Server listening on port ${env.PORT} (${env.NODE_ENV})`);
   });

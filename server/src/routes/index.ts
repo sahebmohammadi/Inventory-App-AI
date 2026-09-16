@@ -1,8 +1,23 @@
 import { Router } from "express";
+import type { Bot } from "grammy";
 
+import { env } from "../config/env.js";
 import { authRouter } from "./auth.routes.js";
+import { createTelegramWebhookRouter } from "./telegram.routes.js";
 
-/** Aggregates every domain router. */
-export const router = Router();
+/**
+ * Aggregates every domain router. `telegramWebhookBot` is only present in webhook mode
+ * (set up by `startBotWebhook` before `createApp` is called) — in polling mode the telegram
+ * route is not mounted at all, matching PRD §3.9.
+ */
+export function buildRouter(telegramWebhookBot?: Bot): Router {
+  const router = Router();
 
-router.use("/auth", authRouter);
+  router.use("/auth", authRouter);
+
+  if (telegramWebhookBot) {
+    router.use("/telegram", createTelegramWebhookRouter(telegramWebhookBot, env.TELEGRAM_WEBHOOK_SECRET));
+  }
+
+  return router;
+}

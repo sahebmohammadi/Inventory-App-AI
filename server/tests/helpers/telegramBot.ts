@@ -87,3 +87,23 @@ export function startUpdate(input: {
     },
   };
 }
+
+export function cancelUpdate(input: { fromId: number; username?: string; firstName?: string }): Update {
+  const text = "/cancel";
+  return {
+    update_id: nextUpdateId++,
+    message: {
+      message_id: nextUpdateId,
+      date: Math.floor(Date.now() / 1000),
+      chat: { id: input.fromId, type: "private", first_name: input.firstName ?? "Test" },
+      from: {
+        id: input.fromId,
+        is_bot: false,
+        first_name: input.firstName ?? "Test",
+        username: input.username,
+      },
+      text,
+      entities: [{ offset: 0, length: text.length, type: "bot_command" }],
+    },
+  };
+}
