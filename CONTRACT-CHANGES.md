@@ -111,3 +111,100 @@ shapes are being written in `/server` or `/client`.
 
 **Applied**: 2026-09-15 (issue #2) — added to `shared/schemas/auth.ts` and `shared/types.ts`
 exactly as proposed.
+
+---
+
+## 2026-09-16 — No response schemas for the Email verification and Password reset endpoints (Task 1c)
+
+**Problem**: `shared/schemas/auth.ts` has request schemas and `ROUTES` entries for register,
+email verify, verification resend, change email and all three Password reset endpoints, but
+nothing describing what they return. Task 1c needs:
+
+- a register response that can carry the console driver's dev link (today the client types the
+  body inline as a bare `User`, at `client/src/features/auth/api.ts`);
+- bodies for verify, resend, change email and reset check that both sides agree on;
+- `devMailUrl` wherever a response already has a body and an email was just sent (PRD
+  Assumption 5, same rule as 1b's `telegramCompleteResponseSchema`).
+
+Building 1c without these would mean declaring the same shapes separately in `/server` and
+`/client`.
+
+Separately, the `ROUTES` doc comment in `shared/routes.ts` says the client's axios baseURL is
+`${APP_URL}/api`. Task 1c redefines the server's `APP_URL` as **the client app's public URL**
+(PRD §3.7 builds emailed links from it), so that comment becomes wrong.
+
+**Proposed change**: append to `shared/schemas/auth.ts` (after
+`telegramLinkConfirmResponseSchema`):
+
+```ts
+/**
+ * `devMailUrl` is present only when MAIL_DRIVER=console outside production (PRD Assumption 5),
+ * and only on responses that already carry a body. Reset request never carries it.
+ */
+const devMailUrlSchema = z.string().url().optional();
+
+/** POST /auth/register — the first Account in an empty system is sent no email. */
+export const registerResponseSchema = z.object({
+  user: userEntitySchema,
+  devMailUrl: devMailUrlSchema,
+});
+
+/**
+ * POST /auth/email/verify/resend. An already-verified Account gets `{}`, so the answer stays
+ * generic.
+ */
+export const emailVerifyResendResponseSchema = z.object({
+  devMailUrl: devMailUrlSchema,
+});
+
+/** PATCH /auth/email — unverified Accounts only; verified is 403 FORBIDDEN, taken is 409 DUPLICATE_EMAIL. */
+export const patchEmailResponseSchema = z.object({
+  user: userEntitySchema,
+  devMailUrl: devMailUrlSchema,
+});
+
+/** POST /auth/email/verify — public; never returns the user. */
+export const emailVerifyResponseSchema = z.object({
+  verified: z.literal(true),
+});
+
+/**
+ * GET /auth/password/reset/check — does not consume the token. Invalid or expired tokens are
+ * the TOKEN_INVALID / TOKEN_EXPIRED error envelopes, not a union member.
+ * POST /auth/password/reset/request and /complete are empty 204s and have no schema.
+ */
+export const passwordResetCheckResponseSchema = z.object({
+  valid: z.literal(true),
+});
+```
+
+and to `shared/types.ts` (with the other `auth` types):
+
+```ts
+export type RegisterResponse = z.infer<typeof auth.registerResponseSchema>;
+export type EmailVerifyResendResponse = z.infer<typeof auth.emailVerifyResendResponseSchema>;
+export type PatchEmailResponse = z.infer<typeof auth.patchEmailResponseSchema>;
+export type EmailVerifyResponse = z.infer<typeof auth.emailVerifyResponseSchema>;
+export type PasswordResetCheckResponse = z.infer<typeof auth.passwordResetCheckResponseSchema>;
+```
+
+and reword the doc comment at the top of `shared/routes.ts`:
+
+```ts
+/**
+ * Route path constants, mounted under `/api` by the server (the client's axios baseURL is the
+ * API server's origin + `/api`; that origin is not the server's `APP_URL`, which is the client
+ * app's public URL). One source of truth so neither side hardcodes a path string that can
+ * drift from the other. Paths with `:param` are functions; static paths are strings.
+ */
+```
+
+No existing request schema, route constant or error code changes. Every addition is new, so
+applying it breaks no current import: server and client should both still typecheck with no
+code changes. The register call site and its cache update move to `RegisterResponse` in the
+ticket that makes register send verification, not in this change.
+
+**In the meantime**: Task 1c work that depends on these shapes (register sends verification,
+verify link, resend/change email, Password reset) waits until this is applied. No interim local
+copies of these shapes are being written in `/server` or `/client`. Tickets that don't touch
+them (rate limiter, email delivery pipeline) can go ahead.
