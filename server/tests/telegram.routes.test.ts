@@ -624,6 +624,11 @@ describe("POST /api/auth/telegram/complete", () => {
 
 describe("POST /api/auth/telegram/link/confirm", () => {
   async function requestLinkConfirmation(email = "priya@example.com") {
+    await createPasswordAccount(email);
+    return { token: await sendLinkConfirmation(email), email };
+  }
+
+  async function createPasswordAccount(email: string) {
     await User.create({
       displayName: "Priya Password",
       email,
@@ -637,14 +642,16 @@ describe("POST /api/auth/telegram/link/confirm", () => {
       statusChangedBy: null,
       lastLoginAt: null,
     });
+  }
+
+  async function sendLinkConfirmation(email: string) {
     const sessionId = await startVerifyToProfile();
     await request(app)
       .post("/api/auth/telegram/complete")
       .send({ sessionId, displayName: "Nadia New", email });
 
     const sent = emailService.telegramLinkConfirmations.at(-1)!;
-    const token = new URL(sent.data.url).searchParams.get("token")!;
-    return { token, email };
+    return new URL(sent.data.url).searchParams.get("token")!;
   }
 
   it("attaches Telegram, returns { linked: true }, issues no Device session, and does not change email verification", async () => {
@@ -695,6 +702,18 @@ describe("POST /api/auth/telegram/link/confirm", () => {
       .send({ token: "not-a-real-token" });
     expect(unknown.status).toBe(401);
     expect(unknown.body.error.code).toBe("TOKEN_INVALID");
+  });
+
+  it("returns TOKEN_INVALID for a link superseded by a newer confirmation email", async () => {
+    const { token: olderToken, email } = await requestLinkConfirmation();
+    const newerToken = await sendLinkConfirmation(email);
+
+    const older = await request(app).post("/api/auth/telegram/link/confirm").send({ token: olderToken });
+    expect(older.status).toBe(401);
+    expect(older.body.error.code).toBe("TOKEN_INVALID");
+
+    const newer = await request(app).post("/api/auth/telegram/link/confirm").send({ token: newerToken });
+    expect(newer.status).toBe(200);
   });
 
   it("returns TOKEN_EXPIRED after 30 minutes", async () => {

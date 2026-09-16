@@ -1,9 +1,8 @@
 import type { TelegramLinkConfirmResponse } from "@inventory/shared";
 
 import { AppError } from "../../lib/AppError.js";
-import { sha256Hex } from "../../lib/crypto.js";
 import { User } from "../../models/user.model.js";
-import { VerificationToken } from "../../models/verificationToken.model.js";
+import { findUsableVerificationToken } from "./verificationToken.service.js";
 
 /**
  * POST /auth/telegram/link/confirm. Attaches the Telegram id/username the token carries to
@@ -11,19 +10,7 @@ import { VerificationToken } from "../../models/verificationToken.model.js";
  * issues a Device session (only re-signing in with Telegram does that afterwards).
  */
 export async function confirmTelegramLink(token: string): Promise<TelegramLinkConfirmResponse> {
-  const record = await VerificationToken.findOne({
-    tokenHash: sha256Hex(token),
-    purpose: "TELEGRAM_LINK",
-    usedAt: null,
-  });
-
-  if (!record) {
-    throw new AppError("TOKEN_INVALID", "This confirmation link is invalid");
-  }
-
-  if (record.expiresAt.getTime() < Date.now()) {
-    throw new AppError("TOKEN_EXPIRED", "This confirmation link has expired");
-  }
+  const record = await findUsableVerificationToken(token, "TELEGRAM_LINK");
 
   const payload = record.payload;
   if (typeof payload?.telegramId !== "number") {

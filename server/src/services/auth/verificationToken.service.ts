@@ -1,9 +1,11 @@
 import type { Types } from "mongoose";
 
+import { AppError } from "../../lib/AppError.js";
 import { randomTokenHex, sha256Hex } from "../../lib/crypto.js";
 import {
   VERIFICATION_TOKEN_TTL_MS,
   VerificationToken,
+  type VerificationTokenDoc,
   type VerificationTokenPurpose,
 } from "../../models/verificationToken.model.js";
 
@@ -33,4 +35,36 @@ export async function issueVerificationToken(
   });
 
   return rawToken;
+}
+
+const LINK_NAME: Record<VerificationTokenPurpose, string> = {
+  EMAIL_VERIFY: "verification link",
+  PASSWORD_RESET: "reset link",
+  TELEGRAM_LINK: "confirmation link",
+};
+
+/**
+ * Looks up a raw token for one purpose. Unknown, used and superseded tokens are TOKEN_INVALID;
+ * a token past `expiresAt` but not yet purged is TOKEN_EXPIRED. Doesn't consume the token —
+ * callers set `usedAt` once their own work succeeds.
+ */
+export async function findUsableVerificationToken(
+  rawToken: string,
+  purpose: VerificationTokenPurpose,
+): Promise<VerificationTokenDoc> {
+  const record = await VerificationToken.findOne({
+    tokenHash: sha256Hex(rawToken),
+    purpose,
+    usedAt: null,
+  });
+
+  if (!record) {
+    throw new AppError("TOKEN_INVALID", `This ${LINK_NAME[purpose]} is invalid`);
+  }
+
+  if (record.expiresAt.getTime() < Date.now()) {
+    throw new AppError("TOKEN_EXPIRED", `This ${LINK_NAME[purpose]} has expired`);
+  }
+
+  return record;
 }

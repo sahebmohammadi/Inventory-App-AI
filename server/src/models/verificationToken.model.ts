@@ -26,10 +26,14 @@ const verificationTokenSchema = new Schema<VerificationTokenAttrs>(
     expiresAt: { type: Date, required: true },
     usedAt: { type: Date, default: null },
   },
-  { timestamps: { createdAt: true, updatedAt: false } },
+  // connectDb syncs these indexes itself; autoIndex would race it and conflict on the old TTL.
+  { timestamps: { createdAt: true, updatedAt: false }, autoIndex: false },
 );
 
-verificationTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// `expiresAt` is the logical expiry; purging a week later keeps an expired token findable, so
+// its link reports TOKEN_EXPIRED instead of looking unknown (TOKEN_INVALID).
+const PURGE_AFTER_EXPIRY_SECONDS = 7 * 24 * 60 * 60;
+verificationTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: PURGE_AFTER_EXPIRY_SECONDS });
 
 export const VerificationToken = model<VerificationTokenAttrs>(
   "VerificationToken",
