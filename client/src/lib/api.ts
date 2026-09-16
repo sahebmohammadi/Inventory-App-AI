@@ -30,6 +30,20 @@ api.interceptors.request.use((config) => {
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
+// Only these 401s mean "your access token is missing or stale". Other 401s (wrong password,
+// wrong/expired OTP, dead Auth session) are answers for the form that sent the request —
+// refreshing would fail for a signed-out user and hard-redirect away mid sign-in.
+const REFRESHABLE_401_CODES = new Set(["UNAUTHORIZED", "TOKEN_EXPIRED", "TOKEN_INVALID"]);
+
+function errorCodeOf(error: AxiosError): unknown {
+  const body: unknown = error.response?.data;
+  if (typeof body !== "object" || body === null || !("error" in body)) return undefined;
+  const errorBody: unknown = body.error;
+  return typeof errorBody === "object" && errorBody !== null && "code" in errorBody
+    ? errorBody.code
+    : undefined;
+}
+
 // De-dupes concurrent refresh attempts so a burst of 401s only triggers one refresh call.
 let refreshPromise: Promise<unknown> | null = null;
 
@@ -39,7 +53,13 @@ api.interceptors.response.use(
     const config = error.config as RetriableConfig | undefined;
     const isRefreshCall = config?.url?.includes(ROUTES.auth.refresh);
 
-    if (error.response?.status !== 401 || !config || config._retried || isRefreshCall) {
+    if (
+      error.response?.status !== 401 ||
+      !REFRESHABLE_401_CODES.has(errorCodeOf(error) as string) ||
+      !config ||
+      config._retried ||
+      isRefreshCall
+    ) {
       throw error;
     }
 
