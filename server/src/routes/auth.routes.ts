@@ -4,7 +4,7 @@ import { authSchemas } from "@inventory/shared";
 import * as authController from "../controllers/auth.controller.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireCsrf } from "../middleware/csrf.js";
-import { rateLimitByIp } from "../middleware/rateLimit.js";
+import { rateLimitByAccount, rateLimitByIp } from "../middleware/rateLimit.js";
 import { validate } from "../middleware/validate.js";
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
@@ -69,4 +69,26 @@ authRouter.post(
   "/email/verify",
   validate(authSchemas.emailVerifySchema),
   authController.verifyEmail,
+);
+
+// Resend and change email share one per-Account counter so neither can flood an inbox.
+const verificationEmailLimit = rateLimitByAccount({
+  name: "verification-email",
+  limit: 3,
+  windowMs: ONE_HOUR_MS,
+});
+authRouter.post(
+  "/email/verify/resend",
+  requireAuth,
+  requireCsrf,
+  verificationEmailLimit,
+  authController.resendEmailVerification,
+);
+authRouter.patch(
+  "/email",
+  requireAuth,
+  requireCsrf,
+  verificationEmailLimit,
+  validate(authSchemas.patchEmailSchema),
+  authController.changeEmail,
 );

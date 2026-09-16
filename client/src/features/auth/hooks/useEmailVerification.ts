@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { EmailVerifyInput, User } from "@inventory/shared";
+import type { EmailVerifyInput, PatchEmailInput, User } from "@inventory/shared";
 
 import * as authApi from "../api";
 import { meQueryKey } from "./queryKeys";
@@ -24,6 +24,20 @@ export function useVerifyEmail() {
       const user = await authApi.me();
       queryClient.setQueryData(meQueryKey, user);
       return { signedIn: true, user };
+    },
+  });
+}
+
+export function useResendEmailVerification() {
+  return useMutation({ mutationFn: authApi.resendEmailVerification });
+}
+
+export function useChangeEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PatchEmailInput) => authApi.changeEmail(input),
+    onSuccess: ({ user }) => {
+      queryClient.setQueryData(meQueryKey, user);
     },
   });
 }

@@ -1,8 +1,11 @@
 import { ROUTES } from "@inventory/shared";
 import type {
   EmailVerifyInput,
+  EmailVerifyResendResponse,
   EmailVerifyResponse,
   LoginInput,
+  PatchEmailInput,
+  PatchEmailResponse,
   RegisterInput,
   RegisterResponse,
   TelegramCompleteInput,
@@ -47,6 +50,16 @@ export async function verifyEmail(input: EmailVerifyInput): Promise<EmailVerifyR
   const res = await api.post<{ data: EmailVerifyResponse }>(ROUTES.auth.emailVerify, input, {
     skipAuthRefresh: true,
   });
+  return res.data.data;
+}
+
+export async function resendEmailVerification(): Promise<EmailVerifyResendResponse> {
+  const res = await api.post<{ data: EmailVerifyResendResponse }>(ROUTES.auth.emailVerifyResend);
+  return res.data.data;
+}
+
+export async function changeEmail(input: PatchEmailInput): Promise<PatchEmailResponse> {
+  const res = await api.patch<{ data: PatchEmailResponse }>(ROUTES.auth.email, input);
   return res.data.data;
 }
 

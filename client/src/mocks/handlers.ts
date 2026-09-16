@@ -4,6 +4,7 @@ import type {
   EmailVerifyInput,
   ErrorCode,
   LoginInput,
+  PatchEmailInput,
   RegisterInput,
   TelegramCompleteInput,
   TelegramLinkConfirmInput,
@@ -97,6 +98,30 @@ function issueEmailVerifyLink(email: string): string {
   const token = `mock-email-verify-token-${nextEmailVerifyTokenId++}`;
   emailVerifyTokens.set(token, { email, expiresAt: Date.now() + EMAIL_VERIFY_TTL_MS, usedAt: null });
   return `${location.origin}/verify-email?token=${token}`;
+}
+
+/** Mirrors the server's shared resend / change-email limit: 3 per Account per hour (PRD §3.10). */
+const VERIFICATION_EMAIL_LIMIT = 3;
+const VERIFICATION_EMAIL_WINDOW_MS = 60 * 60 * 1000;
+const verificationEmailWindows = new Map<string, { count: number; windowEndsAt: number }>();
+
+/** Consumes one hit of the shared limit; returns the 429 response once over it. */
+function consumeVerificationEmailLimit(userId: string): Response | undefined {
+  const now = Date.now();
+  const current = verificationEmailWindows.get(userId);
+  const window =
+    current && current.windowEndsAt > now
+      ? { ...current, count: current.count + 1 }
+      : { count: 1, windowEndsAt: now + VERIFICATION_EMAIL_WINDOW_MS };
+  verificationEmailWindows.set(userId, window);
+  if (window.count > VERIFICATION_EMAIL_LIMIT) {
+    return rateLimitedResponse(Math.ceil((window.windowEndsAt - now) / 1000));
+  }
+  return undefined;
+}
+
+function unauthorizedResponse() {
+  return HttpResponse.json(errorBody("UNAUTHORIZED", "Authentication required"), { status: 401 });
 }
 
 function buildTelegramUser(): User {
@@ -514,6 +539,48 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ data: { verified: true } });
   }),
 
+  http.post("*/api/auth/email/verify/resend", () => {
+    if (!currentUser) return unauthorizedResponse();
+    const limited = consumeVerificationEmailLimit(currentUser._id);
+    if (limited) return limited;
+    if (currentUser.emailVerified) return HttpResponse.json({ data: {} });
+
+    return HttpResponse.json({ data: { devMailUrl: issueEmailVerifyLink(currentUser.email) } });
+  }),
+
+  http.patch("*/api/auth/email", async ({ request }) => {
+    if (!currentUser) return unauthorizedResponse();
+    const limited = consumeVerificationEmailLimit(currentUser._id);
+    if (limited) return limited;
+    if (currentUser.emailVerified) {
+      return HttpResponse.json(errorBody("FORBIDDEN", "A verified email can't be changed here"), {
+        status: 403,
+      });
+    }
+
+    const body = (await request.json()) as PatchEmailInput;
+    const email = body.email.trim().toLowerCase();
+    if (email !== currentUser.email) {
+      if (usersByEmail.has(email)) {
+        return HttpResponse.json(
+          errorBody("DUPLICATE_EMAIL", "An account with this email already exists"),
+          { status: 409 },
+        );
+      }
+      // Links sent to the old address stop working, like the server's superseded tokens.
+      for (const record of emailVerifyTokens.values()) {
+        if (record.email === currentUser.email && record.usedAt === null) record.usedAt = Date.now();
+      }
+      const stored = usersByEmail.get(currentUser.email)!;
+      usersByEmail.delete(currentUser.email);
+      currentUser = { ...currentUser, email, updatedAt: new Date().toISOString() };
+      usersByEmail.set(email, { ...stored, user: currentUser });
+    }
+
+    const devMailUrl = issueEmailVerifyLink(email);
+    return HttpResponse.json({ data: { user: currentUser, devMailUrl } });
+  }),
+
   http.post("*/api/auth/telegram/link/confirm", async ({ request }) => {
     const body = (await request.json()) as TelegramLinkConfirmInput;
     const record = telegramLinkTokens.get(body.token);
@@ -579,5 +646,6 @@ export function resetMockState(): void {
   nextTelegramLinkTokenId = 1;
   emailVerifyTokens.clear();
   nextEmailVerifyTokenId = 1;
+  verificationEmailWindows.clear();
   clearMockCsrfCookie();
 }

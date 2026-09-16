@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import * as authApi from "@/features/auth/api";
+import { rateLimitedResponse } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 
 import { VerifyEmailPage } from "./VerifyEmailPage";
@@ -77,6 +80,68 @@ describe("VerifyEmailPage without a token", () => {
 
     expect(await screen.findByText("sam@example.com")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /verification link/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("VerifyEmailPage resend and change email", () => {
+  it("resends the link and shows the new dev link", async () => {
+    const { devMailUrl } = await registerUnverifiedAccount();
+    const user = userEvent.setup();
+    renderVerifyEmailPage({ pathname: "/verify-email", state: { devMailUrl } });
+
+    await user.click(await screen.findByRole("button", { name: /resend email/i }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/new verification link/i);
+    const newLink = screen.getByRole("link", { name: /verification link/i });
+    expect(newLink).not.toHaveAttribute("href", devMailUrl);
+    const newToken = new URL(newLink.getAttribute("href")!).searchParams.get("token")!;
+    await expect(authApi.verifyEmail({ token: newToken })).resolves.toEqual({ verified: true });
+  });
+
+  it("keeps resend disabled with a countdown from retryAfter after a 429", async () => {
+    await registerUnverifiedAccount();
+    server.use(http.post("*/api/auth/email/verify/resend", () => rateLimitedResponse(90)));
+    const user = userEvent.setup();
+    renderVerifyEmailPage("/verify-email");
+
+    await user.click(await screen.findByRole("button", { name: /resend email/i }));
+
+    const button = await screen.findByRole("button", { name: /resend email \(1:(30|29)\)/i });
+    expect(button).toBeDisabled();
+  });
+
+  it("changes the email, showing the new address and dev link", async () => {
+    await registerUnverifiedAccount("typo@example.con");
+    const user = userEvent.setup();
+    renderVerifyEmailPage("/verify-email");
+
+    await user.click(await screen.findByRole("button", { name: /change my email/i }));
+    const input = screen.getByLabelText(/new email/i);
+    await user.clear(input);
+    await user.type(input, "fixed@example.com");
+    await user.click(screen.getByRole("button", { name: /update email/i }));
+
+    expect(await screen.findByText("fixed@example.com")).toBeInTheDocument();
+    expect(screen.queryByText("typo@example.con")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/email updated/i);
+    expect(screen.getByRole("link", { name: /verification link/i })).toBeInTheDocument();
+    await expect(authApi.me()).resolves.toMatchObject({ email: "fixed@example.com" });
+  });
+
+  it("shows the duplicate-email error when the address belongs to another Account", async () => {
+    await registerUnverifiedAccount();
+    const user = userEvent.setup();
+    renderVerifyEmailPage("/verify-email");
+
+    await user.click(await screen.findByRole("button", { name: /change my email/i }));
+    const input = screen.getByLabelText(/new email/i);
+    await user.clear(input);
+    await user.type(input, "admin@example.com");
+    const form = input.closest("form")!;
+    await user.click(within(form).getByRole("button", { name: /update email/i }));
+
+    expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
+    expect(screen.getByText("sam@example.com")).toBeInTheDocument();
   });
 });
 

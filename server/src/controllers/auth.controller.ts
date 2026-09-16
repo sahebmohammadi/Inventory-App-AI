@@ -3,6 +3,7 @@ import type {
   ChangePasswordInput,
   EmailVerifyInput,
   LoginInput,
+  PatchEmailInput,
   RegisterInput,
   TelegramCompleteInput,
   TelegramLinkConfirmInput,
@@ -11,7 +12,11 @@ import type {
 } from "@inventory/shared";
 
 import { sendData } from "../lib/response.js";
-import { verifyEmail as verifyEmailService } from "../services/auth/emailVerification.service.js";
+import {
+  changeUnverifiedEmail,
+  resendEmailVerification as resendEmailVerificationService,
+  verifyEmail as verifyEmailService,
+} from "../services/auth/emailVerification.service.js";
 import { loginWithPassword } from "../services/auth/login.service.js";
 import { changePassword as changePasswordService } from "../services/auth/password.service.js";
 import { registerWithPassword } from "../services/auth/register.service.js";
@@ -184,6 +189,34 @@ export async function telegramLinkConfirm(
 export async function verifyEmail(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const response = await verifyEmailService((req.body as EmailVerifyInput).token);
+    sendData(res, response, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resendEmailVerification(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError("UNAUTHORIZED", "Authentication required");
+    }
+    const response = await resendEmailVerificationService(req.user.sub);
+    sendData(res, response, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function changeEmail(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError("UNAUTHORIZED", "Authentication required");
+    }
+    const response = await changeUnverifiedEmail(req.user.sub, (req.body as PatchEmailInput).email);
     sendData(res, response, 200);
   } catch (err) {
     next(err);
