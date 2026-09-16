@@ -4,6 +4,7 @@ import { HomePage } from "@/features/auth/pages/HomePage";
 import { LoginPage } from "@/features/auth/pages/LoginPage";
 import { RegisterPage } from "@/features/auth/pages/RegisterPage";
 import { TelegramLinkConfirmPage } from "@/features/auth/pages/TelegramLinkConfirmPage";
+import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage";
 
 import { Layout } from "./layout";
 
@@ -19,6 +20,7 @@ export const router = createBrowserRouter([
       { path: "register", element: <RegisterPage /> },
       { path: "home", element: <HomePage /> },
       { path: "link-telegram", element: <TelegramLinkConfirmPage /> },
+      { path: "verify-email", element: <VerifyEmailPage /> },
     ],
   },
 ]);

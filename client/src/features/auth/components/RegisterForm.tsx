@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { useRegister } from "../hooks";
+import { landingRouteFor } from "../lib/landingRoute";
+import type { VerifyEmailLocationState } from "../pages/VerifyEmailPage";
 import { rateLimitMessage } from "../lib/rateLimit";
 
 // Extends the shared registerSchema with a client-only confirm-password check (PRD §11);
@@ -41,7 +43,10 @@ export function RegisterForm() {
     registerMutation.mutate(
       { displayName, email, password },
       {
-        onSuccess: () => navigate("/home", { replace: true }),
+        onSuccess: ({ user, devMailUrl }) => {
+          const state: VerifyEmailLocationState = { devMailUrl };
+          navigate(landingRouteFor(user), { replace: true, state });
+        },
         onError: (error) => {
           const code = isAxiosError(error) ? error.response?.data?.error?.code : undefined;
           const rateLimited = rateLimitMessage(error);

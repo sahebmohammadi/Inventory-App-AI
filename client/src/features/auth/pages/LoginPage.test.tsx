@@ -9,7 +9,10 @@ import { MOCK_RATE_LIMITED_EMAIL, rateLimitedResponse, seedMockAccount } from "@
 import { server } from "@/mocks/server";
 
 import { HomePage } from "./HomePage";
+import * as authApi from "@/features/auth/api";
+
 import { LoginPage } from "./LoginPage";
+import { VerifyEmailPage } from "./VerifyEmailPage";
 
 /** The mock auto-advances AWAITING_START -> AWAITING_OTP after 3s; the client polls every 2s. */
 const OTP_PANEL_TIMEOUT = 8000;
@@ -20,6 +23,7 @@ function renderLoginPage(initialEntry: string) {
     [
       { path: "/login", element: <LoginPage /> },
       { path: "/home", element: <HomePage /> },
+      { path: "/verify-email", element: <VerifyEmailPage /> },
     ],
     { initialEntries: [initialEntry] },
   );
@@ -28,6 +32,7 @@ function renderLoginPage(initialEntry: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 async function reachCodePanel() {
@@ -209,6 +214,25 @@ describe("Telegram sign-in — unrecognised Telegram id", () => {
   );
 });
 
+describe("Telegram sign-in — new Account in a system that already has one", () => {
+  it(
+    "creates an unverified Account and navigates to /verify-email",
+    async () => {
+      seedMockAccount({ displayName: "Admin", email: "admin@example.com" });
+      const user = userEvent.setup();
+      const input = await reachCodePanel();
+
+      await user.type(input, "424242");
+      await user.type(await screen.findByRole("textbox", { name: /^email$/i }), "nadia@example.com");
+      await user.click(screen.getByRole("button", { name: /continue/i }));
+
+      expect(await screen.findByText("nadia@example.com")).toBeInTheDocument();
+      expect(screen.getByText(/we sent a verification link/i)).toBeInTheDocument();
+    },
+    OTP_PANEL_TIMEOUT + 5000,
+  );
+});
+
 describe("Telegram sign-in — email belongs to an existing Account", () => {
   it(
     "shows the check-inbox panel with a dev mail link when the email has no Linked Telegram",
@@ -249,6 +273,23 @@ describe("Telegram sign-in — email belongs to an existing Account", () => {
     },
     OTP_PANEL_TIMEOUT + 5000,
   );
+});
+
+describe("email sign-in navigates via the landing route", () => {
+  it("sends an unverified Account to /verify-email", async () => {
+    await authApi.register({ displayName: "Admin", email: "admin@example.com", password: "SecurePass42" });
+    await authApi.register({ displayName: "Uma", email: "uma@example.com", password: "SecurePass42" });
+    await authApi.logout();
+    const user = userEvent.setup();
+    const router = renderLoginPage("/login");
+
+    await user.type(await screen.findByLabelText(/^email$/i, { selector: "input" }), "uma@example.com");
+    await user.type(screen.getByLabelText(/^password$/i), "SecurePass42");
+    await user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByText("uma@example.com")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/verify-email");
+  });
 });
 
 describe("login tab memory", () => {

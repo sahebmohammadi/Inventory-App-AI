@@ -64,3 +64,9 @@ authRouter.post(
   validate(authSchemas.telegramLinkConfirmSchema),
   authController.telegramLinkConfirm,
 );
+// The emailed token is the proof, so this works from any device with no session.
+authRouter.post(
+  "/email/verify",
+  validate(authSchemas.emailVerifySchema),
+  authController.verifyEmail,
+);

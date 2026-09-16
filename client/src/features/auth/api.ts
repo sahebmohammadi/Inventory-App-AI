@@ -1,7 +1,10 @@
 import { ROUTES } from "@inventory/shared";
 import type {
+  EmailVerifyInput,
+  EmailVerifyResponse,
   LoginInput,
   RegisterInput,
+  RegisterResponse,
   TelegramCompleteInput,
   TelegramCompleteResponse,
   TelegramLinkConfirmInput,
@@ -16,8 +19,8 @@ import type {
 
 import { api } from "@/lib/api";
 
-export async function register(input: RegisterInput): Promise<User> {
-  const res = await api.post<{ data: User }>(ROUTES.auth.register, input);
+export async function register(input: RegisterInput): Promise<RegisterResponse> {
+  const res = await api.post<{ data: RegisterResponse }>(ROUTES.auth.register, input);
   return res.data.data;
 }
 
@@ -33,6 +36,18 @@ export async function me(): Promise<User> {
 
 export async function logout(): Promise<void> {
   await api.post(ROUTES.auth.logout);
+}
+
+/** Re-issues the access token so it carries the Account's current state. */
+export async function refreshSession(): Promise<void> {
+  await api.post(ROUTES.auth.refresh);
+}
+
+export async function verifyEmail(input: EmailVerifyInput): Promise<EmailVerifyResponse> {
+  const res = await api.post<{ data: EmailVerifyResponse }>(ROUTES.auth.emailVerify, input, {
+    skipAuthRefresh: true,
+  });
+  return res.data.data;
 }
 
 export async function startTelegramSession(): Promise<TelegramSessionStartResponse> {
@@ -82,6 +97,7 @@ export async function confirmTelegramLink(
   const res = await api.post<{ data: TelegramLinkConfirmResponse }>(
     ROUTES.auth.telegramLinkConfirm,
     input,
+    { skipAuthRefresh: true },
   );
   return res.data.data;
 }

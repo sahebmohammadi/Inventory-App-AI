@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 
 import { useStartTelegramSession, useTelegramSessionStatus } from "../hooks";
+import { landingRouteFor } from "../lib/landingRoute";
 import { formatCountdown, isExpired, useCountdown } from "../lib/countdown";
 import { rateLimitMessage } from "../lib/rateLimit";
 import { TelegramCheckInboxPanel } from "./TelegramCheckInboxPanel";
@@ -81,7 +82,7 @@ export function TelegramSignIn() {
       <TelegramProfileForm
         sessionId={sessionId}
         prefillDisplayName={statusQuery.data?.prefill?.displayName ?? ""}
-        onSignedIn={() => navigate("/home", { replace: true })}
+        onSignedIn={(user) => navigate(landingRouteFor(user), { replace: true })}
         onAwaitingEmailConfirm={(devMailUrl) => setAwaitingEmailConfirm({ devMailUrl })}
         onStartOver={startOver}
       />
@@ -106,7 +107,7 @@ export function TelegramSignIn() {
         expiresAt={statusQuery.data!.expiresAt}
         resendsLeft={statusQuery.data?.resendsLeft ?? 0}
         resendAvailableAt={statusQuery.data?.resendAvailableAt ?? null}
-        onConsumed={() => navigate("/home", { replace: true })}
+        onConsumed={(user) => navigate(landingRouteFor(user), { replace: true })}
         onRefetchStatus={() => void statusQuery.refetch()}
         onStartOver={startOver}
       />

@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import type { HttpHandler } from "msw";
 import type {
+  EmailVerifyInput,
   ErrorCode,
   LoginInput,
   RegisterInput,
@@ -76,6 +77,27 @@ const telegramLinkTokens = new Map<string, MockTelegramLinkToken>();
 let nextTelegramLinkTokenId = 1;
 /** Mirrors the 30-minute TTL from auth PRD §3.7's token table. */
 const TELEGRAM_LINK_TTL_MS = 30 * 60 * 1000;
+
+interface MockEmailVerifyToken {
+  email: string;
+  expiresAt: number;
+  usedAt: number | null;
+}
+
+const emailVerifyTokens = new Map<string, MockEmailVerifyToken>();
+let nextEmailVerifyTokenId = 1;
+/** Mirrors the 24-hour TTL from auth PRD §3.7's token table. */
+const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Issues a verification token (invalidating older ones for the email) and returns its link. */
+function issueEmailVerifyLink(email: string): string {
+  for (const record of emailVerifyTokens.values()) {
+    if (record.email === email && record.usedAt === null) record.usedAt = Date.now();
+  }
+  const token = `mock-email-verify-token-${nextEmailVerifyTokenId++}`;
+  emailVerifyTokens.set(token, { email, expiresAt: Date.now() + EMAIL_VERIFY_TTL_MS, usedAt: null });
+  return `${location.origin}/verify-email?token=${token}`;
+}
 
 function buildTelegramUser(): User {
   const now = new Date().toISOString();
@@ -206,12 +228,14 @@ export const handlers: HttpHandler[] = [
       );
     }
 
-    const user = buildUser(body.displayName, email, usersByEmail.size === 0);
+    const isFirst = usersByEmail.size === 0;
+    const user = buildUser(body.displayName, email, isFirst);
     usersByEmail.set(email, { user, password: body.password });
     currentUser = user;
     setMockCsrfCookie();
 
-    return HttpResponse.json({ data: user }, { status: 201 });
+    const devMailUrl = isFirst ? undefined : issueEmailVerifyLink(email);
+    return HttpResponse.json({ data: { user, ...(devMailUrl ? { devMailUrl } : {}) } }, { status: 201 });
   }),
 
   http.post("*/api/auth/login", async ({ request }) => {
@@ -464,6 +488,32 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ data: { status: "CONSUMED", user } });
   }),
 
+  http.post("*/api/auth/email/verify", async ({ request }) => {
+    const body = (await request.json()) as EmailVerifyInput;
+    const record = emailVerifyTokens.get(body.token);
+
+    if (!record || record.usedAt !== null) {
+      return HttpResponse.json(errorBody("TOKEN_INVALID", "This verification link is invalid"), {
+        status: 401,
+      });
+    }
+    if (Date.now() > record.expiresAt) {
+      return HttpResponse.json(errorBody("TOKEN_EXPIRED", "This verification link has expired"), {
+        status: 401,
+      });
+    }
+
+    record.usedAt = Date.now();
+    const stored = usersByEmail.get(record.email);
+    if (stored && !stored.user.emailVerified) {
+      const verifiedUser = { ...stored.user, emailVerified: true, emailVerifiedAt: new Date().toISOString() };
+      if (currentUser?._id === stored.user._id) currentUser = verifiedUser;
+      stored.user = verifiedUser;
+    }
+
+    return HttpResponse.json({ data: { verified: true } });
+  }),
+
   http.post("*/api/auth/telegram/link/confirm", async ({ request }) => {
     const body = (await request.json()) as TelegramLinkConfirmInput;
     const record = telegramLinkTokens.get(body.token);
@@ -527,5 +577,7 @@ export function resetMockState(): void {
   telegramSessionStarts = 0;
   telegramLinkTokens.clear();
   nextTelegramLinkTokenId = 1;
+  emailVerifyTokens.clear();
+  nextEmailVerifyTokenId = 1;
   clearMockCsrfCookie();
 }

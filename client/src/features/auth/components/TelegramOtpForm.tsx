@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { User } from "@inventory/shared";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 
@@ -14,7 +15,7 @@ interface TelegramOtpFormProps {
   expiresAt: string;
   resendsLeft: number;
   resendAvailableAt: string | null;
-  onConsumed: () => void;
+  onConsumed: (user: User) => void;
   /** Resyncs the polled status against the server — used when a mutation error means our local
    * view (attempts/resends/expiry) may already be stale. */
   onRefetchStatus: () => void;
@@ -47,7 +48,7 @@ export function TelegramOtpForm({
       {
         onSuccess: (response) => {
           if (response.status === "CONSUMED") {
-            onConsumed();
+            onConsumed(response.user);
           }
           // AWAITING_PROFILE: the hook already updated the polled status, which drives the
           // profile-form render one level up.

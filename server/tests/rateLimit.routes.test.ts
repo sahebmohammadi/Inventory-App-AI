@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../src/app.js";
 import { connectDb } from "../src/config/db.js";
@@ -10,6 +10,9 @@ import { RateLimitHit } from "../src/models/rateLimitHit.model.js";
 import { RefreshToken } from "../src/models/refreshToken.model.js";
 import { User } from "../src/models/user.model.js";
 import { VerificationToken } from "../src/models/verificationToken.model.js";
+import { setEmailDispatchBaseDelayMs, waitForEmailDispatches } from "../src/services/email/emailDispatch.js";
+import { setEmailService } from "../src/services/email/index.js";
+import { CapturingEmailService } from "./helpers/capturingEmailService.js";
 
 const app = createApp();
 const PASSWORD = "SecurePass42";
@@ -38,7 +41,13 @@ beforeAll(async () => {
   await connectDb();
 });
 
+beforeEach(() => {
+  setEmailService(new CapturingEmailService());
+  setEmailDispatchBaseDelayMs(0);
+});
+
 afterEach(async () => {
+  await waitForEmailDispatches();
   await Promise.all([
     User.deleteMany({}),
     RefreshToken.deleteMany({}),

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { useLogin } from "../hooks";
+import { landingRouteFor } from "../lib/landingRoute";
 import { rateLimitMessage } from "../lib/rateLimit";
 
 export function LoginForm() {
@@ -28,7 +29,7 @@ export function LoginForm() {
 
   const onSubmit = handleSubmit((values) => {
     loginMutation.mutate(values, {
-      onSuccess: () => navigate("/home", { replace: true }),
+      onSuccess: (user) => navigate(landingRouteFor(user), { replace: true }),
       onError: (error) => {
         const code = isAxiosError(error) ? error.response?.data?.error?.code : undefined;
 

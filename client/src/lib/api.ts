@@ -6,6 +6,17 @@ import { ROUTES } from "@inventory/shared";
  * Feature code never deals with tokens directly, and never reads the X-Access-Token /
  * X-Refresh-Token response headers — those exist only for non-browser clients.
  */
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /**
+     * Set on requests carrying an emailed link token: their TOKEN_INVALID / TOKEN_EXPIRED
+     * describe the link, not the session, so they must reach the page instead of triggering
+     * refresh-and-redirect.
+     */
+    skipAuthRefresh?: boolean;
+  }
+}
+
 export const api = axios.create({
   baseURL: `${import.meta.env.VITE_APP_URL}/api`,
   withCredentials: true,
@@ -57,6 +68,7 @@ api.interceptors.response.use(
       error.response?.status !== 401 ||
       !REFRESHABLE_401_CODES.has(errorCodeOf(error) as string) ||
       !config ||
+      config.skipAuthRefresh ||
       config._retried ||
       isRefreshCall
     ) {

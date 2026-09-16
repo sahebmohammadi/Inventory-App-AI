@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import request from "supertest";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../src/app.js";
 import { connectDb } from "../src/config/db.js";
@@ -9,6 +9,9 @@ import { RateLimitHit } from "../src/models/rateLimitHit.model.js";
 import { RefreshToken } from "../src/models/refreshToken.model.js";
 import { User } from "../src/models/user.model.js";
 import { VerificationToken } from "../src/models/verificationToken.model.js";
+import { setEmailDispatchBaseDelayMs, waitForEmailDispatches } from "../src/services/email/emailDispatch.js";
+import { setEmailService } from "../src/services/email/index.js";
+import { CapturingEmailService } from "./helpers/capturingEmailService.js";
 import { cookieHeader, parseCookies } from "./helpers.js";
 
 const app = createApp();
@@ -22,7 +25,13 @@ beforeAll(async () => {
   await connectDb();
 });
 
+beforeEach(() => {
+  setEmailService(new CapturingEmailService());
+  setEmailDispatchBaseDelayMs(0);
+});
+
 afterEach(async () => {
+  await waitForEmailDispatches();
   await Promise.all([
     User.deleteMany({}),
     RefreshToken.deleteMany({}),
@@ -43,9 +52,9 @@ describe("POST /api/auth/register", () => {
       .send(registerPayload("admin@example.com"));
 
     expect(res.status).toBe(201);
-    expect(res.body.data.role).toBe("ADMIN");
-    expect(res.body.data.status).toBe("ACTIVE");
-    expect(res.body.data.emailVerified).toBe(true);
+    expect(res.body.data.user.role).toBe("ADMIN");
+    expect(res.body.data.user.status).toBe("ACTIVE");
+    expect(res.body.data.user.emailVerified).toBe(true);
     expect(await VerificationToken.countDocuments({})).toBe(0);
   });
 
@@ -57,9 +66,9 @@ describe("POST /api/auth/register", () => {
       .send(registerPayload("staff@example.com"));
 
     expect(res.status).toBe(201);
-    expect(res.body.data.role).toBe("STAFF");
-    expect(res.body.data.status).toBe("PENDING");
-    expect(res.body.data.emailVerified).toBe(false);
+    expect(res.body.data.user.role).toBe("STAFF");
+    expect(res.body.data.user.status).toBe("PENDING");
+    expect(res.body.data.user.emailVerified).toBe(false);
     expect(await VerificationToken.findOne({ purpose: "EMAIL_VERIFY" })).not.toBeNull();
   });
 

@@ -16,7 +16,7 @@ export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: RegisterInput) => authApi.register(input),
-    onSuccess: (user) => {
+    onSuccess: ({ user }) => {
       queryClient.setQueryData(meQueryKey, user);
     },
   });

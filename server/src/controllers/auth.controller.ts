@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type {
   ChangePasswordInput,
+  EmailVerifyInput,
   LoginInput,
   RegisterInput,
   TelegramCompleteInput,
@@ -10,6 +11,7 @@ import type {
 } from "@inventory/shared";
 
 import { sendData } from "../lib/response.js";
+import { verifyEmail as verifyEmailService } from "../services/auth/emailVerification.service.js";
 import { loginWithPassword } from "../services/auth/login.service.js";
 import { changePassword as changePasswordService } from "../services/auth/password.service.js";
 import { registerWithPassword } from "../services/auth/register.service.js";
@@ -30,9 +32,9 @@ import { AppError } from "../lib/AppError.js";
 export async function register(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     // `validate(registerSchema)` already ran; req.body is a parsed RegisterInput.
-    const { user, tokens } = await registerWithPassword(req.body as RegisterInput, req);
+    const { response, tokens } = await registerWithPassword(req.body as RegisterInput, req);
     applySessionCookies(res, tokens);
-    sendData(res, user, 201);
+    sendData(res, response, 201);
   } catch (err) {
     next(err);
   }
@@ -173,6 +175,15 @@ export async function telegramLinkConfirm(
 ): Promise<void> {
   try {
     const response = await confirmTelegramLink((req.body as TelegramLinkConfirmInput).token);
+    sendData(res, response, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function verifyEmail(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const response = await verifyEmailService((req.body as EmailVerifyInput).token);
     sendData(res, response, 200);
   } catch (err) {
     next(err);

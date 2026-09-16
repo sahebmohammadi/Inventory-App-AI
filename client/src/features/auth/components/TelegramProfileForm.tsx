@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { authSchemas } from "@inventory/shared";
+import type { User } from "@inventory/shared";
 import { isAxiosError } from "axios";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -20,7 +21,7 @@ type ProfileFormValues = { displayName: string; email: string };
 interface TelegramProfileFormProps {
   sessionId: string;
   prefillDisplayName: string;
-  onSignedIn: () => void;
+  onSignedIn: (user: User) => void;
   onAwaitingEmailConfirm: (devMailUrl?: string) => void;
   onStartOver: () => void;
 }
@@ -55,7 +56,7 @@ export function TelegramProfileForm({
       {
         onSuccess: (response) => {
           if (response.status === "CONSUMED") {
-            onSignedIn();
+            onSignedIn(response.user);
             return;
           }
           onAwaitingEmailConfirm(response.devMailUrl);
