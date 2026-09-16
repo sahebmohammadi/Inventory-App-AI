@@ -4,11 +4,12 @@ import type { LoginInput, RegisterInput } from "@inventory/shared";
 import * as authApi from "../api";
 import { meQueryKey } from "./queryKeys";
 
-export function useMe() {
+export function useMe(options: { refetchInterval?: number } = {}) {
   return useQuery({
     queryKey: meQueryKey,
     queryFn: authApi.me,
     retry: false,
+    refetchInterval: options.refetchInterval,
   });
 }
 

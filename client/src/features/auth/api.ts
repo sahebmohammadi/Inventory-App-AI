@@ -1,5 +1,6 @@
 import { ROUTES } from "@inventory/shared";
 import type {
+  ChangePasswordInput,
   EmailVerifyInput,
   EmailVerifyResendResponse,
   EmailVerifyResponse,
@@ -39,6 +40,11 @@ export async function me(): Promise<User> {
 
 export async function logout(): Promise<void> {
   await api.post(ROUTES.auth.logout);
+}
+
+export async function changePassword(input: ChangePasswordInput): Promise<User> {
+  const res = await api.post<{ data: User }>(ROUTES.auth.passwordChange, input);
+  return res.data.data;
 }
 
 /** Re-issues the access token so it carries the Account's current state. */

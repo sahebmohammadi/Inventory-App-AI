@@ -1,5 +1,8 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
-import { ROUTES } from "@inventory/shared";
+import { isGateErrorCode, ROUTES } from "@inventory/shared";
+import type { GateErrorCode } from "@inventory/shared";
+
+import { navigateTo } from "./navigation";
 
 /**
  * Cookies + CSRF + the 401 -> refresh -> retry -> redirect chain live here (client/CLAUDE.md).
@@ -55,6 +58,14 @@ function errorCodeOf(error: AxiosError): unknown {
     : undefined;
 }
 
+/** The screen that explains each gated Account state, so a gated call never surfaces as an error. */
+const GATE_SCREENS: Record<GateErrorCode, string> = {
+  EMAIL_UNVERIFIED: "/verify-email",
+  PASSWORD_CHANGE_REQUIRED: "/change-password",
+  ACCOUNT_REJECTED: "/rejected",
+  ACCOUNT_PENDING: "/pending",
+};
+
 // De-dupes concurrent refresh attempts so a burst of 401s only triggers one refresh call.
 let refreshPromise: Promise<unknown> | null = null;
 
@@ -64,9 +75,15 @@ api.interceptors.response.use(
     const config = error.config as RetriableConfig | undefined;
     const isRefreshCall = config?.url?.includes(ROUTES.auth.refresh);
 
+    const code = errorCodeOf(error);
+    if (error.response?.status === 403 && typeof code === "string" && isGateErrorCode(code)) {
+      navigateTo(GATE_SCREENS[code]);
+      throw error;
+    }
+
     if (
       error.response?.status !== 401 ||
-      !REFRESHABLE_401_CODES.has(errorCodeOf(error) as string) ||
+      !REFRESHABLE_401_CODES.has(code as string) ||
       !config ||
       config.skipAuthRefresh ||
       config._retried ||

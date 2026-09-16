@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import type { HttpHandler } from "msw";
 import type {
+  ChangePasswordInput,
   EmailVerifyInput,
   ErrorCode,
   LoginInput,
@@ -189,34 +190,48 @@ function clearMockCsrfCookie(): void {
 /**
  * Test-only seam: seeds an Account directly into the mock's in-memory store, without a round
  * trip through register/login, so component tests can set up "an Account with no Linked
- * Telegram" or "an Account with a different Linked Telegram" in one call.
+ * Telegram", "a pending Account", or "a Telegram-only Account" in one call. `signedIn` makes it
+ * the current session, as if it had just signed in.
  */
 export function seedMockAccount(input: {
   displayName: string;
   email: string;
   telegramId?: number;
   telegramUsername?: string;
-}): void {
+  password?: string;
+  hasPassword?: boolean;
+  status?: User["status"];
+  statusReason?: string;
+  mustChangePassword?: boolean;
+  signedIn?: boolean;
+}): User {
   const email = input.email.trim().toLowerCase();
   const now = new Date().toISOString();
+  const hasPassword = input.hasPassword ?? true;
   const user: User = {
     _id: String(nextId++),
     displayName: input.displayName,
     email,
     emailVerified: true,
     emailVerifiedAt: now,
-    hasPassword: true,
+    hasPassword,
     telegramId: input.telegramId,
     telegramUsername: input.telegramUsername,
     role: "STAFF",
-    status: "ACTIVE",
-    mustChangePassword: false,
+    status: input.status ?? "ACTIVE",
+    ...(input.statusReason ? { statusReason: input.statusReason } : {}),
+    mustChangePassword: input.mustChangePassword ?? false,
     statusChangedAt: null,
     lastLoginAt: null,
     createdAt: now,
     updatedAt: now,
   };
-  usersByEmail.set(email, { user, password: "mock-password" });
+  usersByEmail.set(email, { user, password: hasPassword ? (input.password ?? "mock-password") : "" });
+  if (input.signedIn) {
+    currentUser = user;
+    setMockCsrfCookie();
+  }
+  return user;
 }
 
 function buildUser(displayName: string, email: string, isFirst: boolean): User {
@@ -295,6 +310,31 @@ export const handlers: HttpHandler[] = [
     currentUser = null;
     clearMockCsrfCookie();
     return HttpResponse.json({ data: { loggedOut: true } });
+  }),
+
+  http.post("*/api/auth/password/change", async ({ request }) => {
+    if (!currentUser) return unauthorizedResponse();
+    const body = (await request.json()) as ChangePasswordInput;
+    const stored = usersByEmail.get(currentUser.email)!;
+
+    // Mirrors the server: the current password is only skipped for a forced change.
+    if (
+      !currentUser.mustChangePassword &&
+      (!currentUser.hasPassword || stored.password !== body.currentPassword)
+    ) {
+      return HttpResponse.json(errorBody("INVALID_CREDENTIALS", "Current password is incorrect"), {
+        status: 401,
+      });
+    }
+
+    currentUser = {
+      ...currentUser,
+      hasPassword: true,
+      mustChangePassword: false,
+      updatedAt: new Date().toISOString(),
+    };
+    usersByEmail.set(currentUser.email, { user: currentUser, password: body.newPassword });
+    return HttpResponse.json({ data: currentUser });
   }),
 
   http.post("*/api/auth/refresh", () => {

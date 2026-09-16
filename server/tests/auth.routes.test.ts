@@ -237,6 +237,38 @@ describe("session lifecycle", () => {
     expect(refreshB.status).toBe(401);
   });
 
+  it("a forced change-password needs no current password, clears mustChangePassword, and keeps only the current session", async () => {
+    const email = "forced@example.com";
+    await request(app).post("/api/auth/register").send(registerPayload(email));
+    await User.updateOne({ email }, { mustChangePassword: true });
+
+    const login = () => request(app).post("/api/auth/login").send({ email, password: PASSWORD });
+    const current = parseCookies((await login()).headers["set-cookie"] as unknown as string[]);
+    const otherA = parseCookies((await login()).headers["set-cookie"] as unknown as string[]);
+    const otherB = parseCookies((await login()).headers["set-cookie"] as unknown as string[]);
+
+    const changeRes = await request(app)
+      .post("/api/auth/password/change")
+      .set("Cookie", cookieHeader(current))
+      .set("X-CSRF-Token", current.csrf_token!)
+      .send({ newPassword: "NewSecurePass42" });
+
+    expect(changeRes.status).toBe(200);
+    expect(changeRes.body.data.mustChangePassword).toBe(false);
+    expect((await User.findOne({ email }))?.mustChangePassword).toBe(false);
+
+    const refreshCurrent = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", cookieHeader(current));
+    expect(refreshCurrent.status).toBe(200);
+    for (const other of [otherA, otherB]) {
+      const refreshOther = await request(app)
+        .post("/api/auth/refresh")
+        .set("Cookie", cookieHeader(other));
+      expect(refreshOther.status).toBe(401);
+    }
+  });
+
   it("logout revokes the current session's refresh token", async () => {
     const email = "logout@example.com";
     await request(app).post("/api/auth/register").send(registerPayload(email));
