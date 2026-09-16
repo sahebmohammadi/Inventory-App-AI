@@ -2,11 +2,10 @@ import bcrypt from "bcrypt";
 import type { ChangePasswordInput, User as UserEntity } from "@inventory/shared";
 
 import { AppError } from "../../lib/AppError.js";
+import { hashPassword } from "../../lib/password.js";
 import { RefreshToken } from "../../models/refreshToken.model.js";
 import { User } from "../../models/user.model.js";
 import { toUserEntity } from "./user.mapper.js";
-
-const BCRYPT_COST = 12;
 
 export async function changePassword(
   userId: string,
@@ -30,7 +29,7 @@ export async function changePassword(
     }
   }
 
-  user.passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_COST);
+  user.passwordHash = await hashPassword(input.newPassword);
   user.mustChangePassword = false;
   await user.save();
 

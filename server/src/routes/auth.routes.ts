@@ -92,3 +92,21 @@ authRouter.patch(
   validate(authSchemas.patchEmailSchema),
   authController.changeEmail,
 );
+
+// Password reset (PRD §3.4) — public; the emailed token is the proof.
+authRouter.post(
+  "/password/reset/request",
+  rateLimitByIp({ name: "password-reset", limit: 5, windowMs: ONE_HOUR_MS }),
+  validate(authSchemas.passwordResetRequestSchema),
+  authController.requestPasswordReset,
+);
+authRouter.get(
+  "/password/reset/check",
+  validate(authSchemas.passwordResetCheckQuerySchema, "query"),
+  authController.checkPasswordReset,
+);
+authRouter.post(
+  "/password/reset/complete",
+  validate(authSchemas.passwordResetCompleteSchema),
+  authController.completePasswordResetRequest,
+);

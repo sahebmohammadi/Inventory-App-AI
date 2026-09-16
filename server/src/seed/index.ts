@@ -1,11 +1,9 @@
-import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 
 import { connectDb } from "../config/db.js";
+import { hashPassword } from "../lib/password.js";
 import { User } from "../models/user.model.js";
 import { SEED_PASSWORD, SEED_USERS, type SeedUserDef } from "./data.js";
-
-const BCRYPT_COST = 12;
 
 async function insertSeedUser(
   def: SeedUserDef,
@@ -35,7 +33,7 @@ async function run(): Promise<void> {
   const emails = SEED_USERS.map((u) => u.email);
   await User.deleteMany({ email: { $in: emails } });
 
-  const passwordHash = await bcrypt.hash(SEED_PASSWORD, BCRYPT_COST);
+  const passwordHash = await hashPassword(SEED_PASSWORD);
 
   const [adminDef, ...restDefs] = SEED_USERS;
   if (!adminDef) {

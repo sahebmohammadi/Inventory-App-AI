@@ -1,15 +1,13 @@
 import type { Request } from "express";
-import bcrypt from "bcrypt";
 import type { RegisterInput, RegisterResponse } from "@inventory/shared";
 
 import { AppError } from "../../lib/AppError.js";
+import { hashPassword } from "../../lib/password.js";
 import { User } from "../../models/user.model.js";
 import { resolveBootstrapAccountFields } from "./accountBootstrap.service.js";
 import { sendEmailVerification } from "./emailVerification.service.js";
 import { issueSession, type SessionTokens } from "./session.service.js";
 import { toUserEntity } from "./user.mapper.js";
-
-const BCRYPT_COST = 12;
 
 export async function registerWithPassword(
   input: RegisterInput,
@@ -21,7 +19,7 @@ export async function registerWithPassword(
   }
 
   const { isFirstAccount, fields } = await resolveBootstrapAccountFields();
-  const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
+  const passwordHash = await hashPassword(input.password);
 
   const user = new User({
     displayName: input.displayName,

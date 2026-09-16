@@ -52,7 +52,7 @@ Sub-PRD: `01`. Nothing else is reachable without this.
     email-confirm-link page.
   - Seed: none new — exercise manually against the Task 1a users.
 
-- [ ] **Task 1c — Email service + verification/reset**
+- [x] **Task 1c — Email service + verification/reset**
   - Server: `EmailService` (console + smtp adapters), verification + password-reset
     endpoints, abuse-control rate limits.
   - Client: `/verify-email`, `/pending`, `/rejected`, `/forgot-password`,

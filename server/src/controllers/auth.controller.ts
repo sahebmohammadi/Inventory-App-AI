@@ -1,8 +1,12 @@
 import type { NextFunction, Request, Response } from "express";
+import type { z } from "zod";
 import type {
   ChangePasswordInput,
   EmailVerifyInput,
   LoginInput,
+  PasswordResetCheckResponse,
+  PasswordResetCompleteInput,
+  PasswordResetRequestInput,
   PatchEmailInput,
   RegisterInput,
   TelegramCompleteInput,
@@ -10,6 +14,7 @@ import type {
   TelegramResendInput,
   TelegramVerifyInput,
 } from "@inventory/shared";
+import type { authSchemas } from "@inventory/shared";
 
 import { sendData } from "../lib/response.js";
 import {
@@ -19,6 +24,12 @@ import {
 } from "../services/auth/emailVerification.service.js";
 import { loginWithPassword } from "../services/auth/login.service.js";
 import { changePassword as changePasswordService } from "../services/auth/password.service.js";
+import {
+  checkPasswordResetToken,
+  completePasswordReset,
+  consumePasswordResetEmailLimit,
+  continuePasswordResetRequest,
+} from "../services/auth/passwordReset.service.js";
 import { registerWithPassword } from "../services/auth/register.service.js";
 import { logout as logoutService, refreshSession } from "../services/auth/refresh.service.js";
 import { applySessionCookies, clearSessionCookies } from "../services/auth/session.service.js";
@@ -218,6 +229,51 @@ export async function changeEmail(req: Request, res: Response, next: NextFunctio
     }
     const response = await changeUnverifiedEmail(req.user.sub, (req.body as PatchEmailInput).email);
     sendData(res, response, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function requestPasswordReset(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { email } = req.body as PasswordResetRequestInput;
+    await consumePasswordResetEmailLimit(email);
+    // Respond before any Account lookup, so a real and an unknown email look identical.
+    res.status(204).end();
+    continuePasswordResetRequest(email);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function checkPasswordReset(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { token } = req.query as z.infer<typeof authSchemas.passwordResetCheckQuerySchema>;
+    await checkPasswordResetToken(token);
+    const response: PasswordResetCheckResponse = { valid: true };
+    sendData(res, response, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function completePasswordResetRequest(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { token, newPassword } = req.body as PasswordResetCompleteInput;
+    await completePasswordReset(token, newPassword, req.ip);
+    res.status(204).end();
   } catch (err) {
     next(err);
   }

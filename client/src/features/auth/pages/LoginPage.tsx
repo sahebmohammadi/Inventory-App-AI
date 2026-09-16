@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,6 +8,11 @@ import { LoginForm } from "../components/LoginForm";
 import { TelegramSignIn } from "../components/TelegramSignIn";
 
 type LoginTab = "email" | "telegram";
+
+/** Router state other flows hand over, e.g. a completed password reset. */
+export interface LoginLocationState {
+  notice?: string;
+}
 
 const LAST_TAB_KEY = "login-last-tab";
 
@@ -25,6 +30,7 @@ function isLoginTab(value: string | null): value is LoginTab {
 
 export function LoginPage() {
   const [searchParams] = useSearchParams();
+  const notice = (useLocation().state as LoginLocationState | null)?.notice;
   const overrideTab = searchParams.get("tab");
   const [tab, setTab] = useState<LoginTab>(() =>
     isLoginTab(overrideTab) ? overrideTab : readLastTab(),
@@ -47,6 +53,11 @@ export function LoginPage() {
           <CardTitle>Sign in</CardTitle>
         </CardHeader>
         <CardContent>
+          {notice && (
+            <p role="status" className="mb-4 text-sm text-muted-foreground">
+              {notice}
+            </p>
+          )}
           <Tabs value={tab} onValueChange={selectTab}>
             <TabsList className="mb-4 w-full">
               <TabsTrigger value="email" className="flex-1">

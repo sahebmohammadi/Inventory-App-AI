@@ -23,7 +23,13 @@ export function validate<T>(schema: ZodType<T>, source: ValidationSource = "body
     if (source === "body") {
       req.body = result.data;
     } else {
-      req.query = result.data as typeof req.query;
+      // Express 5 exposes `req.query` as a getter, so it's redefined rather than assigned.
+      Object.defineProperty(req, "query", {
+        value: result.data,
+        writable: true,
+        configurable: true,
+        enumerable: true,
+      });
     }
     next();
   };

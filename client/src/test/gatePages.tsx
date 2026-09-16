@@ -1,17 +1,28 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import type { RouteObject } from "react-router";
 import { onTestFinished } from "vitest";
 
 import { server } from "@/mocks/server";
 
-/** Renders one page at `path` among stub landing screens, so tests can assert where it navigates. */
-export function renderGatePage(path: string, element: React.ReactNode) {
+/**
+ * Renders one page at `path` among stub landing screens, so tests can assert where it navigates.
+ * `routes` replace or add to the stubs; `initialEntry` opens the page with a query string.
+ */
+export function renderGatePage(
+  path: string,
+  element: React.ReactNode,
+  options: { initialEntry?: string; routes?: RouteObject[] } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const routes = options.routes ?? [];
   const stubs = ["/login", "/verify-email", "/change-password", "/rejected", "/pending", "/home"]
-    .filter((stubPath) => stubPath !== path)
+    .filter((stubPath) => stubPath !== path && !routes.some((route) => route.path === stubPath))
     .map((stubPath) => ({ path: stubPath, element: <p>Stub {stubPath}</p> }));
-  const router = createMemoryRouter([{ path, element }, ...stubs], { initialEntries: [path] });
+  const router = createMemoryRouter([{ path, element }, ...routes, ...stubs], {
+    initialEntries: [options.initialEntry ?? path],
+  });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

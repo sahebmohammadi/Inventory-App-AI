@@ -5,6 +5,9 @@ import type {
   EmailVerifyResendResponse,
   EmailVerifyResponse,
   LoginInput,
+  PasswordResetCheckResponse,
+  PasswordResetCompleteInput,
+  PasswordResetRequestInput,
   PatchEmailInput,
   PatchEmailResponse,
   RegisterInput,
@@ -50,6 +53,23 @@ export async function changePassword(input: ChangePasswordInput): Promise<User> 
 /** Re-issues the access token so it carries the Account's current state. */
 export async function refreshSession(): Promise<void> {
   await api.post(ROUTES.auth.refresh);
+}
+
+/** Always an empty 204, whether or not the email has an Account. */
+export async function requestPasswordReset(input: PasswordResetRequestInput): Promise<void> {
+  await api.post(ROUTES.auth.passwordResetRequest, input);
+}
+
+export async function checkPasswordReset(token: string): Promise<PasswordResetCheckResponse> {
+  const res = await api.get<{ data: PasswordResetCheckResponse }>(ROUTES.auth.passwordResetCheck, {
+    params: { token },
+    skipAuthRefresh: true,
+  });
+  return res.data.data;
+}
+
+export async function completePasswordReset(input: PasswordResetCompleteInput): Promise<void> {
+  await api.post(ROUTES.auth.passwordResetComplete, input, { skipAuthRefresh: true });
 }
 
 export async function verifyEmail(input: EmailVerifyInput): Promise<EmailVerifyResponse> {

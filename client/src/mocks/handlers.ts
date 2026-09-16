@@ -5,6 +5,8 @@ import type {
   EmailVerifyInput,
   ErrorCode,
   LoginInput,
+  PasswordResetCompleteInput,
+  PasswordResetRequestInput,
   PatchEmailInput,
   RegisterInput,
   TelegramCompleteInput,
@@ -99,6 +101,52 @@ function issueEmailVerifyLink(email: string): string {
   const token = `mock-email-verify-token-${nextEmailVerifyTokenId++}`;
   emailVerifyTokens.set(token, { email, expiresAt: Date.now() + EMAIL_VERIFY_TTL_MS, usedAt: null });
   return `${location.origin}/verify-email?token=${token}`;
+}
+
+interface MockPasswordResetToken {
+  email: string;
+  expiresAt: number;
+  usedAt: number | null;
+}
+
+const passwordResetTokens = new Map<string, MockPasswordResetToken>();
+let nextPasswordResetTokenId = 1;
+/** Mirrors the 60-minute TTL from auth PRD §3.7's token table. */
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+/** Mirrors the server's per-email reset request limit: 3 per hour (PRD §3.10). */
+const PASSWORD_RESET_EMAIL_LIMIT = 3;
+const passwordResetRequestsByEmail = new Map<string, number>();
+
+/**
+ * Test-only seam: issues a reset link for `email` (invalidating older ones), standing in for the
+ * email the server would send — the real request endpoint returns an empty 204.
+ */
+export function issueMockPasswordResetLink(email: string): string {
+  for (const record of passwordResetTokens.values()) {
+    if (record.email === email && record.usedAt === null) record.usedAt = Date.now();
+  }
+  const token = `mock-password-reset-${nextPasswordResetTokenId++}`;
+  passwordResetTokens.set(token, {
+    email,
+    expiresAt: Date.now() + PASSWORD_RESET_TTL_MS,
+    usedAt: null,
+  });
+  return `${location.origin}/reset-password?token=${token}`;
+}
+
+/** The TOKEN_INVALID / TOKEN_EXPIRED answer for an unusable reset token, or `undefined`. */
+function unusablePasswordResetToken(record: MockPasswordResetToken | undefined) {
+  if (!record || record.usedAt !== null) {
+    return HttpResponse.json(errorBody("TOKEN_INVALID", "This reset link is invalid"), {
+      status: 401,
+    });
+  }
+  if (Date.now() > record.expiresAt) {
+    return HttpResponse.json(errorBody("TOKEN_EXPIRED", "This reset link has expired"), {
+      status: 401,
+    });
+  }
+  return undefined;
 }
 
 /** Mirrors the server's shared resend / change-email limit: 3 per Account per hour (PRD §3.10). */
@@ -553,6 +601,58 @@ export const handlers: HttpHandler[] = [
     return HttpResponse.json({ data: { status: "CONSUMED", user } });
   }),
 
+  http.post("*/api/auth/password/reset/request", async ({ request }) => {
+    const body = (await request.json()) as PasswordResetRequestInput;
+    const email = body.email.trim().toLowerCase();
+    if (email === MOCK_RATE_LIMITED_EMAIL) {
+      return rateLimitedResponse(60 * 60);
+    }
+    // Counted before any lookup, so unknown emails spend the same budget.
+    const count = (passwordResetRequestsByEmail.get(email) ?? 0) + 1;
+    passwordResetRequestsByEmail.set(email, count);
+    if (count > PASSWORD_RESET_EMAIL_LIMIT) {
+      return rateLimitedResponse(60 * 60);
+    }
+
+    const stored = usersByEmail.get(email);
+    if (stored?.user.emailVerified) {
+      issueMockPasswordResetLink(email);
+    } else if (stored) {
+      issueEmailVerifyLink(email);
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get("*/api/auth/password/reset/check", ({ request }) => {
+    const token = new URL(request.url).searchParams.get("token") ?? "";
+    const unusable = unusablePasswordResetToken(passwordResetTokens.get(token));
+    if (unusable) return unusable;
+    return HttpResponse.json({ data: { valid: true } });
+  }),
+
+  http.post("*/api/auth/password/reset/complete", async ({ request }) => {
+    const body = (await request.json()) as PasswordResetCompleteInput;
+    const record = passwordResetTokens.get(body.token);
+    const unusable = unusablePasswordResetToken(record);
+    if (unusable || !record) return unusable;
+
+    record.usedAt = Date.now();
+    const stored = usersByEmail.get(record.email);
+    if (stored) {
+      stored.user = {
+        ...stored.user,
+        hasPassword: true,
+        mustChangePassword: false,
+        updatedAt: new Date().toISOString(),
+      };
+      stored.password = body.newPassword;
+    }
+    // Every Device session is revoked, including this browser's.
+    currentUser = null;
+    clearMockCsrfCookie();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   http.post("*/api/auth/email/verify", async ({ request }) => {
     const body = (await request.json()) as EmailVerifyInput;
     const record = emailVerifyTokens.get(body.token);
@@ -687,5 +787,8 @@ export function resetMockState(): void {
   emailVerifyTokens.clear();
   nextEmailVerifyTokenId = 1;
   verificationEmailWindows.clear();
+  passwordResetTokens.clear();
+  nextPasswordResetTokenId = 1;
+  passwordResetRequestsByEmail.clear();
   clearMockCsrfCookie();
 }
