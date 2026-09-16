@@ -35,6 +35,11 @@ export type TelegramSessionStatusResponse = z.infer<typeof auth.telegramSessionS
 export type TelegramVerifyResponse = z.infer<typeof auth.telegramVerifyResponseSchema>;
 export type TelegramCompleteResponse = z.infer<typeof auth.telegramCompleteResponseSchema>;
 export type TelegramLinkConfirmResponse = z.infer<typeof auth.telegramLinkConfirmResponseSchema>;
+export type RegisterResponse = z.infer<typeof auth.registerResponseSchema>;
+export type EmailVerifyResendResponse = z.infer<typeof auth.emailVerifyResendResponseSchema>;
+export type PatchEmailResponse = z.infer<typeof auth.patchEmailResponseSchema>;
+export type EmailVerifyResponse = z.infer<typeof auth.emailVerifyResponseSchema>;
+export type PasswordResetCheckResponse = z.infer<typeof auth.passwordResetCheckResponseSchema>;
 
 export type UserQuery = z.infer<typeof users.userQuerySchema>;
 export type UserPatchInput = z.infer<typeof users.userPatchSchema>;

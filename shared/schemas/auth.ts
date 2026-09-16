@@ -150,3 +150,43 @@ export const telegramCompleteResponseSchema = z.discriminatedUnion("status", [
 export const telegramLinkConfirmResponseSchema = z.object({
   linked: z.literal(true),
 });
+
+/**
+ * `devMailUrl` is present only when MAIL_DRIVER=console outside production (PRD Assumption 5),
+ * and only on responses that already carry a body. Reset request never carries it.
+ */
+const devMailUrlSchema = z.string().url().optional();
+
+/** POST /auth/register — the first Account in an empty system is sent no email. */
+export const registerResponseSchema = z.object({
+  user: userEntitySchema,
+  devMailUrl: devMailUrlSchema,
+});
+
+/**
+ * POST /auth/email/verify/resend. An already-verified Account gets `{}`, so the answer stays
+ * generic.
+ */
+export const emailVerifyResendResponseSchema = z.object({
+  devMailUrl: devMailUrlSchema,
+});
+
+/** PATCH /auth/email — unverified Accounts only; verified is 403 FORBIDDEN, taken is 409 DUPLICATE_EMAIL. */
+export const patchEmailResponseSchema = z.object({
+  user: userEntitySchema,
+  devMailUrl: devMailUrlSchema,
+});
+
+/** POST /auth/email/verify — public; never returns the user. */
+export const emailVerifyResponseSchema = z.object({
+  verified: z.literal(true),
+});
+
+/**
+ * GET /auth/password/reset/check — does not consume the token. Invalid or expired tokens are
+ * the TOKEN_INVALID / TOKEN_EXPIRED error envelopes, not a union member.
+ * POST /auth/password/reset/request and /complete are empty 204s and have no schema.
+ */
+export const passwordResetCheckResponseSchema = z.object({
+  valid: z.literal(true),
+});

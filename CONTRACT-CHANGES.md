@@ -208,3 +208,7 @@ ticket that makes register send verification, not in this change.
 verify link, resend/change email, Password reset) waits until this is applied. No interim local
 copies of these shapes are being written in `/server` or `/client`. Tickets that don't touch
 them (rate limiter, email delivery pipeline) can go ahead.
+
+**Applied**: 2026-09-16 (issue #9) — added to `shared/schemas/auth.ts` and `shared/types.ts`,
+and the `shared/routes.ts` doc comment reworded, exactly as proposed. Shared, server and
+client all typecheck.

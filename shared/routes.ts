@@ -1,7 +1,8 @@
 /**
- * Route path constants, mounted under `/api` by the server (client's axios baseURL should
- * be `${APP_URL}/api`). One source of truth so neither side hardcodes a path string that
- * can drift from the other. Paths with `:param` are functions; static paths are strings.
+ * Route path constants, mounted under `/api` by the server (the client's axios baseURL is the
+ * API server's origin + `/api`; that origin is not the server's `APP_URL`, which is the client
+ * app's public URL). One source of truth so neither side hardcodes a path string that can
+ * drift from the other. Paths with `:param` are functions; static paths are strings.
  */
 export const ROUTES = {
   auth: {
