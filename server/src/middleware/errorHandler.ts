@@ -14,6 +14,10 @@ import { sendError } from "../lib/response.js";
  */
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof AppError) {
+    const retryAfter = err.details?.retryAfter;
+    if (typeof retryAfter === "number") {
+      res.set("Retry-After", String(retryAfter));
+    }
     sendError(res, err);
     return;
   }

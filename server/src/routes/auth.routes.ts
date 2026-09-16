@@ -4,12 +4,27 @@ import { authSchemas } from "@inventory/shared";
 import * as authController from "../controllers/auth.controller.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requireCsrf } from "../middleware/csrf.js";
+import { rateLimitByIp } from "../middleware/rateLimit.js";
 import { validate } from "../middleware/validate.js";
+
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+const ONE_HOUR_MS = 60 * 60 * 1000;
 
 export const authRouter = Router();
 
-authRouter.post("/register", validate(authSchemas.registerSchema), authController.register);
-authRouter.post("/login", validate(authSchemas.loginSchema), authController.login);
+authRouter.post(
+  "/register",
+  rateLimitByIp({ name: "register", limit: 5, windowMs: ONE_HOUR_MS }),
+  validate(authSchemas.registerSchema),
+  authController.register,
+);
+// The per-IP limit sits on top of the per-Account lockout inside the login service.
+authRouter.post(
+  "/login",
+  rateLimitByIp({ name: "login", limit: 10, windowMs: FIFTEEN_MINUTES_MS }),
+  validate(authSchemas.loginSchema),
+  authController.login,
+);
 authRouter.post(
   "/password/change",
   requireAuth,
@@ -22,10 +37,15 @@ authRouter.post("/logout", requireAuth, requireCsrf, authController.logout);
 authRouter.get("/me", requireAuth, authController.me);
 
 // Public, pre-session routes (PRD §3.10) — no requireAuth, no CSRF.
-authRouter.post("/telegram/session", authController.telegramSessionStart);
+authRouter.post(
+  "/telegram/session",
+  rateLimitByIp({ name: "telegram-session", limit: 10, windowMs: FIFTEEN_MINUTES_MS }),
+  authController.telegramSessionStart,
+);
 authRouter.get("/telegram/session/:id", authController.telegramSessionStatus);
 authRouter.post(
   "/telegram/verify",
+  rateLimitByIp({ name: "telegram-verify", limit: 10, windowMs: FIFTEEN_MINUTES_MS }),
   validate(authSchemas.telegramVerifySchema),
   authController.telegramVerify,
 );

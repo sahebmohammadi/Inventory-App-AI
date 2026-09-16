@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 
 import { useStartTelegramSession, useTelegramSessionStatus } from "../hooks";
 import { formatCountdown, isExpired, useCountdown } from "../lib/countdown";
+import { rateLimitMessage } from "../lib/rateLimit";
 import { TelegramCheckInboxPanel } from "./TelegramCheckInboxPanel";
 import { TelegramOtpForm } from "./TelegramOtpForm";
 import { TelegramProfileForm } from "./TelegramProfileForm";
@@ -44,10 +45,18 @@ export function TelegramSignIn() {
   const countdown = useCountdown(statusQuery.data?.expiresAt);
   const expired = statusQuery.isError || Boolean(statusQuery.data && isExpired(statusQuery.data.expiresAt));
 
+  const startRateLimited = rateLimitMessage(startMutation.error);
+
   if (startMutation.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <p className="text-sm text-muted-foreground">Could not start Telegram sign-in.</p>
+        {startRateLimited ? (
+          <p role="alert" className="text-sm text-destructive">
+            {startRateLimited}
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">Could not start Telegram sign-in.</p>
+        )}
         <Button variant="outline" onClick={startOver}>
           Try again
         </Button>

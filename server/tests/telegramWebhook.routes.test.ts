@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import { connectDb } from "../src/config/db.js";
 import { createTelegramWebhookRouter } from "../src/routes/telegram.routes.js";
 import { AuthSession } from "../src/models/authSession.model.js";
+import { RateLimitHit } from "../src/models/rateLimitHit.model.js";
 import { createTestBot, startUpdate } from "./helpers/telegramBot.js";
 
 const SECRET = "test-webhook-secret";
@@ -25,7 +26,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  await AuthSession.deleteMany({});
+  await Promise.all([AuthSession.deleteMany({}), RateLimitHit.deleteMany({})]);
 });
 
 afterAll(async () => {

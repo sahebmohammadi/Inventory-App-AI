@@ -7,6 +7,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 
 import { useResendTelegramCode, useVerifyTelegramCode } from "../hooks";
 import { formatCountdown, useCountdown } from "../lib/countdown";
+import { rateLimitMessage } from "../lib/rateLimit";
 
 interface TelegramOtpFormProps {
   sessionId: string;
@@ -54,6 +55,12 @@ export function TelegramOtpForm({
         onError: (error) => {
           setCode("");
           const errBody = isAxiosError(error) ? error.response?.data?.error : undefined;
+
+          const rateLimited = rateLimitMessage(error);
+          if (rateLimited) {
+            setCodeError(rateLimited);
+            return;
+          }
 
           if (errBody?.code === "SESSION_EXPIRED") {
             // Covers the Auth session being destroyed by a third wrong code as well as a plain

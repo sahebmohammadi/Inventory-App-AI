@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { useRegister } from "../hooks";
+import { rateLimitMessage } from "../lib/rateLimit";
 
 // Extends the shared registerSchema with a client-only confirm-password check (PRD §11);
 // only displayName/email/password are ever sent to the server.
@@ -43,6 +44,11 @@ export function RegisterForm() {
         onSuccess: () => navigate("/home", { replace: true }),
         onError: (error) => {
           const code = isAxiosError(error) ? error.response?.data?.error?.code : undefined;
+          const rateLimited = rateLimitMessage(error);
+          if (rateLimited) {
+            setError("root.serverError", { message: rateLimited });
+            return;
+          }
           if (code === "DUPLICATE_EMAIL") {
             setError("email", { message: "An account with this email already exists." });
             return;
@@ -92,6 +98,11 @@ export function RegisterForm() {
           <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
         )}
       </div>
+      {errors.root?.serverError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.root.serverError.message}
+        </p>
+      )}
       <Button type="submit" disabled={isSubmitting}>
         Create account
       </Button>

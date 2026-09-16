@@ -6,6 +6,7 @@ import { createApp } from "../src/app.js";
 import { connectDb } from "../src/config/db.js";
 import { env } from "../src/config/env.js";
 import { AuthSession } from "../src/models/authSession.model.js";
+import { RateLimitHit } from "../src/models/rateLimitHit.model.js";
 import { User } from "../src/models/user.model.js";
 import { setEmailService } from "../src/services/email/index.js";
 import { setTelegramSender } from "../src/services/telegram/telegramSender.js";
@@ -38,7 +39,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  await Promise.all([User.deleteMany({}), AuthSession.deleteMany({})]);
+  await Promise.all([User.deleteMany({}), AuthSession.deleteMany({}), RateLimitHit.deleteMany({})]);
 });
 
 afterAll(async () => {
@@ -438,6 +439,7 @@ describe("POST /api/auth/telegram/resend", () => {
     expect(res.body.error.code).toBe("RATE_LIMITED");
     expect(res.body.error.details.retryAfter).toBeGreaterThan(0);
     expect(res.body.error.details.retryAfter).toBeLessThanOrEqual(30);
+    expect(res.headers["retry-after"]).toBe(String(res.body.error.details.retryAfter));
 
     const session = await AuthSession.findOne({});
     expect(session!.resends).toBe(0);

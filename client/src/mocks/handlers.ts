@@ -53,6 +53,13 @@ const TELEGRAM_MOCK_CODE = "000000";
 const TELEGRAM_MOCK_NEW_CODE = "424242";
 /** Always "the right code, too late" — exercises the expired-code message without a 2-minute wait. */
 const TELEGRAM_MOCK_EXPIRED_CODE = "555555";
+/** Always over the per-IP verify limit — exercises the 429 wait-time message. */
+const TELEGRAM_MOCK_RATE_LIMITED_CODE = "429429";
+/** Signing in or registering with this email is always over the per-IP limit. */
+export const MOCK_RATE_LIMITED_EMAIL = "rate.limited@example.com";
+/** Mirrors the server's per-IP limit on starting Telegram Auth sessions (PRD §3.10). */
+const TELEGRAM_SESSION_START_LIMIT = 10;
+let telegramSessionStarts = 0;
 const TELEGRAM_MOCK_PREFILL_NAME = "New Telegram Person";
 const TELEGRAM_MOCK_NEW_TELEGRAM_ID = 555_000_222;
 const TELEGRAM_MOCK_NEW_TELEGRAM_USERNAME = "new_mock_user";
@@ -93,6 +100,16 @@ function buildTelegramUser(): User {
 
 function errorBody(code: ErrorCode, message: string, details?: Record<string, unknown>) {
   return { error: { code, message, ...(details ? { details } : {}) } };
+}
+
+/** A per-IP `429 RATE_LIMITED`, shaped like the server's: `retryAfter` in details and header. */
+export function rateLimitedResponse(retryAfterSeconds: number) {
+  return HttpResponse.json(
+    errorBody("RATE_LIMITED", "Too many attempts. Please try again later.", {
+      retryAfter: retryAfterSeconds,
+    }),
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
 }
 
 function telegramStatusPayload(session: MockTelegramSession) {
@@ -179,6 +196,9 @@ export const handlers: HttpHandler[] = [
     const body = (await request.json()) as RegisterInput;
     const email = body.email.trim().toLowerCase();
 
+    if (email === MOCK_RATE_LIMITED_EMAIL) {
+      return rateLimitedResponse(60 * 60);
+    }
     if (usersByEmail.has(email)) {
       return HttpResponse.json(
         errorBody("DUPLICATE_EMAIL", "An account with this email already exists"),
@@ -197,6 +217,9 @@ export const handlers: HttpHandler[] = [
   http.post("*/api/auth/login", async ({ request }) => {
     const body = (await request.json()) as LoginInput;
     const email = body.email.trim().toLowerCase();
+    if (email === MOCK_RATE_LIMITED_EMAIL) {
+      return rateLimitedResponse(15 * 60);
+    }
     const record = usersByEmail.get(email);
 
     if (!record || record.password !== body.password) {
@@ -235,6 +258,9 @@ export const handlers: HttpHandler[] = [
   }),
 
   http.post("*/api/auth/telegram/session", () => {
+    if (++telegramSessionStarts > TELEGRAM_SESSION_START_LIMIT) {
+      return rateLimitedResponse(15 * 60);
+    }
     const sessionId = `mock-telegram-session-${nextTelegramSessionId++}`;
     const now = Date.now();
     telegramSessions.set(sessionId, {
@@ -264,7 +290,10 @@ export const handlers: HttpHandler[] = [
       });
     }
 
-    if (session.status === "AWAITING_START" && Date.now() - session.createdAt >= TELEGRAM_AUTO_ADVANCE_MS) {
+    if (
+      session.status === "AWAITING_START" &&
+      Date.now() - session.createdAt >= TELEGRAM_AUTO_ADVANCE_MS
+    ) {
       session.status = "AWAITING_OTP";
       session.expiresAt = Date.now() + TELEGRAM_OTP_TTL_MS;
       session.lastSentAt = Date.now();
@@ -282,6 +311,10 @@ export const handlers: HttpHandler[] = [
 
   http.post("*/api/auth/telegram/verify", async ({ request }) => {
     const body = (await request.json()) as TelegramVerifyInput;
+    // The server's per-IP limit runs before any session lookup.
+    if (body.code === TELEGRAM_MOCK_RATE_LIMITED_CODE) {
+      return rateLimitedResponse(15 * 60);
+    }
     const session = telegramSessions.get(body.sessionId);
 
     if (!session || Date.now() > session.expiresAt) {
@@ -377,7 +410,10 @@ export const handlers: HttpHandler[] = [
     if (existing) {
       if (existing.user.telegramId != null) {
         return HttpResponse.json(
-          errorBody("TELEGRAM_ALREADY_LINKED", "This account already has a linked Telegram account"),
+          errorBody(
+            "TELEGRAM_ALREADY_LINKED",
+            "This account already has a linked Telegram account",
+          ),
           { status: 409 },
         );
       }
@@ -488,6 +524,7 @@ export function resetMockState(): void {
   usersByEmail.clear();
   telegramSessions.clear();
   nextTelegramSessionId = 1;
+  telegramSessionStarts = 0;
   telegramLinkTokens.clear();
   nextTelegramLinkTokenId = 1;
   clearMockCsrfCookie();

@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { seedMockAccount } from "@/mocks/handlers";
+import { MOCK_RATE_LIMITED_EMAIL, rateLimitedResponse, seedMockAccount } from "@/mocks/handlers";
+import { server } from "@/mocks/server";
 
 import { HomePage } from "./HomePage";
 import { LoginPage } from "./LoginPage";
@@ -122,7 +124,11 @@ describe("Telegram sign-in — resend", () => {
       vi.setSystemTime(Date.now() + 61 * 1000);
 
       expect(
-        await screen.findByRole("button", { name: /^resend code$/i }, { timeout: OTP_PANEL_TIMEOUT }),
+        await screen.findByRole(
+          "button",
+          { name: /^resend code$/i },
+          { timeout: OTP_PANEL_TIMEOUT },
+        ),
       ).toBeEnabled();
     },
     OTP_PANEL_TIMEOUT + 5000,
@@ -253,8 +259,49 @@ describe("login tab memory", () => {
 
   it("defaults to the Email tab otherwise", async () => {
     renderLoginPage("/login");
-    expect(
-      await screen.findByLabelText(/^email$/i, { selector: "input" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^email$/i, { selector: "input" })).toBeInTheDocument();
   });
+});
+
+describe("per-IP rate limits", () => {
+  it("shows the wait time when email sign-in is rate limited", async () => {
+    const user = userEvent.setup();
+    renderLoginPage("/login");
+
+    await user.type(
+      await screen.findByLabelText(/^email$/i, { selector: "input" }),
+      MOCK_RATE_LIMITED_EMAIL,
+    );
+    await user.type(screen.getByLabelText(/^password$/i), "whatever-password");
+    await user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many attempts — try again in 15 minutes.",
+    );
+  });
+
+  it("shows the wait time when starting a Telegram Auth session is rate limited", async () => {
+    // Rounds a partial minute up rather than understating the wait.
+    server.use(http.post("*/api/auth/telegram/session", () => rateLimitedResponse(5)));
+    renderLoginPage("/login?tab=telegram");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many attempts — try again in 1 minute.",
+    );
+  });
+
+  it(
+    "shows the wait time when verifying a Telegram code is rate limited",
+    async () => {
+      const user = userEvent.setup();
+      const input = await reachCodePanel();
+
+      await user.type(input, "429429");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Too many attempts — try again in 15 minutes.",
+      );
+    },
+    OTP_PANEL_TIMEOUT + 5000,
+  );
 });

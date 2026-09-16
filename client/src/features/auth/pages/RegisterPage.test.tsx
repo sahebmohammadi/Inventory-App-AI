@@ -4,6 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import { MOCK_RATE_LIMITED_EMAIL } from "@/mocks/handlers";
+
 import { RegisterPage } from "./RegisterPage";
 
 function renderRegisterPage(initialEntry: string) {
@@ -45,5 +47,25 @@ describe("register page tabs", () => {
 
     expect(await screen.findByText(/scan the qr code/i)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/register");
+  });
+});
+
+describe("registration rate limit", () => {
+  it("shows the wait time when registration is rate limited", async () => {
+    const user = userEvent.setup();
+    renderRegisterPage("/register");
+
+    await user.type(await screen.findByLabelText(/^name$/i), "Rita Register");
+    await user.type(
+      screen.getByLabelText(/^email$/i, { selector: "input" }),
+      MOCK_RATE_LIMITED_EMAIL,
+    );
+    await user.type(screen.getByLabelText(/^password$/i), "SecurePass42");
+    await user.type(screen.getByLabelText(/confirm password/i), "SecurePass42");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many attempts — try again in 60 minutes.",
+    );
   });
 });

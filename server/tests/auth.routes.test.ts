@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { connectDb } from "../src/config/db.js";
 import { LoginAttempt } from "../src/models/loginAttempt.model.js";
+import { RateLimitHit } from "../src/models/rateLimitHit.model.js";
 import { RefreshToken } from "../src/models/refreshToken.model.js";
 import { User } from "../src/models/user.model.js";
 import { VerificationToken } from "../src/models/verificationToken.model.js";
@@ -27,6 +28,7 @@ afterEach(async () => {
     RefreshToken.deleteMany({}),
     LoginAttempt.deleteMany({}),
     VerificationToken.deleteMany({}),
+    RateLimitHit.deleteMany({}),
   ]);
 });
 
@@ -102,6 +104,16 @@ describe("POST /api/auth/login lockout", () => {
     expect(locked.status).toBe(423);
     expect(locked.body.error.code).toBe("ACCOUNT_LOCKED");
     expect(locked.body.error.details.retryAfter).toBeGreaterThan(0);
+  });
+
+  // Kept apart from the streak test above so neither passes the per-IP sign-in limit of 10.
+  it("keeps refusing a locked Account even with the correct password", async () => {
+    const email = "still-locked@example.com";
+    await request(app).post("/api/auth/register").send(registerPayload(email));
+
+    for (let i = 0; i < 5; i++) {
+      await request(app).post("/api/auth/login").send({ email, password: "wrong-pass-1" });
+    }
 
     const stillLocked = await request(app)
       .post("/api/auth/login")

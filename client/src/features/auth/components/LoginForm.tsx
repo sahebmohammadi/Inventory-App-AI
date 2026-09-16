@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { useLogin } from "../hooks";
+import { rateLimitMessage } from "../lib/rateLimit";
 
 export function LoginForm() {
   const navigate = useNavigate();
@@ -31,6 +32,11 @@ export function LoginForm() {
       onError: (error) => {
         const code = isAxiosError(error) ? error.response?.data?.error?.code : undefined;
 
+        const rateLimited = rateLimitMessage(error);
+        if (rateLimited) {
+          setError("root.serverError", { message: rateLimited });
+          return;
+        }
         if (code === "INVALID_CREDENTIALS") {
           setError("password", { message: "Incorrect email or password." });
           return;
@@ -61,6 +67,11 @@ export function LoginForm() {
         />
         {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
       </div>
+      {errors.root?.serverError && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.root.serverError.message}
+        </p>
+      )}
       <Button type="submit" disabled={isSubmitting}>
         Sign in
       </Button>
