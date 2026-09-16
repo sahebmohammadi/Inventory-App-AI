@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  LoginInput,
-  RegisterInput,
   TelegramCompleteInput,
   TelegramLinkConfirmInput,
   TelegramResendInput,
@@ -9,52 +7,10 @@ import type {
   TelegramVerifyInput,
 } from "@inventory/shared";
 
-import * as authApi from "./api";
+import * as authApi from "../api";
+import { meQueryKey, telegramSessionQueryKey } from "./queryKeys";
 
 const POLLING_STATUSES = new Set(["AWAITING_START", "AWAITING_OTP"]);
-
-export const meQueryKey = ["auth", "me"] as const;
-
-export function telegramSessionQueryKey(sessionId: string | undefined) {
-  return ["auth", "telegram-session", sessionId] as const;
-}
-
-export function useMe() {
-  return useQuery({
-    queryKey: meQueryKey,
-    queryFn: authApi.me,
-    retry: false,
-  });
-}
-
-export function useRegister() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: RegisterInput) => authApi.register(input),
-    onSuccess: (user) => {
-      queryClient.setQueryData(meQueryKey, user);
-    },
-  });
-}
-
-export function useLogin() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: LoginInput) => authApi.login(input),
-    onSuccess: (user) => {
-      queryClient.setQueryData(meQueryKey, user);
-    },
-  });
-}
-export function useLogout() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: authApi.logout,
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: meQueryKey });
-    },
-  });
-}
 
 export function useStartTelegramSession() {
   return useMutation({ mutationFn: authApi.startTelegramSession });
@@ -120,4 +76,3 @@ export function useConfirmTelegramLink() {
     mutationFn: (input: TelegramLinkConfirmInput) => authApi.confirmTelegramLink(input),
   });
 }
-
