@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { authSchemas } from "@inventory/shared";
 import { isAxiosError } from "axios";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -95,18 +95,6 @@ export function RegisterForm() {
       <Button type="submit" disabled={isSubmitting}>
         Create account
       </Button>
-      <p className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
-        <Link to="/login" className="text-primary underline-offset-4 hover:underline">
-          Sign in
-        </Link>
-      </p>
-      <p className="text-center text-sm text-muted-foreground">
-        or{" "}
-        <Link to="/login?tab=telegram" className="text-primary underline-offset-4 hover:underline">
-          sign up with Telegram
-        </Link>
-      </p>
     </form>
   );
 }
