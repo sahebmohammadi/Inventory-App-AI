@@ -24,7 +24,8 @@ src/
   app/          router, providers, layout shell
   components/   shadcn primitives + shared pieces
   features/
-    auth/       api.ts  hooks.ts  components/  pages/
+    auth/       api.ts  hooks/  components/  pages/
+      hooks/    index.ts  queryKeys.ts  useSession.ts  useTelegram.ts
     products/
     movements/
     ...
@@ -32,7 +33,9 @@ src/
   mocks/        MSW handlers + fixtures
 ```
 
-One feature folder per domain, each with its own `api.ts`, hooks, components, and pages. No component file over ~200 lines — split it.
+One feature folder per domain, each with its own `api.ts`, `hooks/`, components, and pages. No component file over ~200 lines — split it.
+
+`hooks/` holds one file per flow or sub-resource (not one per hook), plus `queryKeys.ts` for the feature's query keys and an `index.ts` barrel that re-exports everything. Consumers import from `"../hooks"`, never from individual hook files.
 
 ## Data layer
 
