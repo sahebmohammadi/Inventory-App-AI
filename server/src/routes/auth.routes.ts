@@ -35,6 +35,11 @@ authRouter.post(
   authController.telegramComplete,
 );
 authRouter.post(
+  "/telegram/resend",
+  validate(authSchemas.telegramResendSchema),
+  authController.telegramResend,
+);
+authRouter.post(
   "/telegram/link/confirm",
   validate(authSchemas.telegramLinkConfirmSchema),
   authController.telegramLinkConfirm,

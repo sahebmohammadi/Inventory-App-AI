@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { seedMockAccount } from "@/mocks/handlers";
 
@@ -40,6 +40,10 @@ async function reachCodePanel() {
   );
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("Telegram sign-in tab", () => {
   it(
     "walks start panel -> code panel -> signed-in flow",
@@ -56,7 +60,7 @@ describe("Telegram sign-in tab", () => {
   );
 
   it(
-    "shows an error message for a wrong code",
+    "shows an error message with attempts left for a wrong code",
     async () => {
       const user = userEvent.setup();
       const input = await reachCodePanel();
@@ -64,6 +68,114 @@ describe("Telegram sign-in tab", () => {
       await user.type(input, "111111");
 
       expect(await screen.findByText(/incorrect code/i)).toBeInTheDocument();
+      expect(screen.getByText(/2 attempts left/i)).toBeInTheDocument();
+    },
+    OTP_PANEL_TIMEOUT + 5000,
+  );
+
+  it(
+    "shows an expired-code message without spending an attempt",
+    async () => {
+      const user = userEvent.setup();
+      const input = await reachCodePanel();
+
+      await user.type(input, "555555");
+
+      expect(await screen.findByText(/code has expired/i)).toBeInTheDocument();
+      // Attempts weren't spent — a wrong code right after still reports 2 left, not 1.
+      await user.type(screen.getByRole("textbox", { name: /telegram sign-in code/i }), "111111");
+      expect(await screen.findByText(/2 attempts left/i)).toBeInTheDocument();
+    },
+    OTP_PANEL_TIMEOUT + 5000,
+  );
+
+  it(
+    "destroys the Auth session on the third wrong code and offers Start over",
+    async () => {
+      const user = userEvent.setup();
+      const input = await reachCodePanel();
+
+      await user.type(input, "111111");
+      await screen.findByText(/2 attempts left/i);
+      await user.type(screen.getByRole("textbox", { name: /telegram sign-in code/i }), "111111");
+      await screen.findByText(/1 attempt left/i);
+      await user.type(screen.getByRole("textbox", { name: /telegram sign-in code/i }), "111111");
+
+      expect(await screen.findByText(/this sign-in attempt has expired/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /start over/i })).toBeInTheDocument();
+    },
+    OTP_PANEL_TIMEOUT + 5000,
+  );
+});
+
+describe("Telegram sign-in — resend", () => {
+  it(
+    "shows the resend button disabled with a countdown, then enables it once the server's cooldown has passed",
+    async () => {
+      await reachCodePanel();
+
+      const resendButton = await screen.findByRole("button", { name: /resend code/i });
+      expect(resendButton).toBeDisabled();
+      expect(resendButton).toHaveTextContent(/resend code \(\d:\d\d\)/i);
+
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(Date.now() + 61 * 1000);
+
+      expect(
+        await screen.findByRole("button", { name: /^resend code$/i }, { timeout: OTP_PANEL_TIMEOUT }),
+      ).toBeEnabled();
+    },
+    OTP_PANEL_TIMEOUT + 5000,
+  );
+
+  it(
+    "resend survives a reload: the countdown reflects the server timestamp, not a local restart",
+    async () => {
+      await reachCodePanel();
+
+      const firstResendButton = await screen.findByRole("button", { name: /resend code/i });
+      expect(firstResendButton).toBeDisabled();
+
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.setSystemTime(Date.now() + 61 * 1000);
+      const enabledButton = await screen.findByRole(
+        "button",
+        { name: /^resend code$/i },
+        { timeout: OTP_PANEL_TIMEOUT },
+      );
+
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(enabledButton);
+
+      // Right after a resend the button is disabled again with a fresh ~60s countdown —
+      // reading a poll's absolute `resendAvailableAt`, never a locally-restarted timer.
+      expect(
+        await screen.findByRole("button", { name: /resend code \(\d:\d\d\)/i }),
+      ).toBeDisabled();
+    },
+    OTP_PANEL_TIMEOUT + 5000,
+  );
+
+  it(
+    "runs out of resends after three, disabling the resend affordance entirely",
+    async () => {
+      await reachCodePanel();
+      await screen.findByRole("button", { name: /resend code/i });
+
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      for (let i = 0; i < 3; i++) {
+        vi.setSystemTime(Date.now() + 61 * 1000);
+        const enabledButton = await screen.findByRole(
+          "button",
+          { name: /^resend code$/i },
+          { timeout: OTP_PANEL_TIMEOUT },
+        );
+        await user.click(enabledButton);
+      }
+
+      expect(await screen.findByText(/no more codes available/i)).toBeInTheDocument();
     },
     OTP_PANEL_TIMEOUT + 5000,
   );

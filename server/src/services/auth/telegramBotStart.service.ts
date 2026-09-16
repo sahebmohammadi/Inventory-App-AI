@@ -46,6 +46,7 @@ export async function handleTelegramStart(input: TelegramStartInput): Promise<{ 
   session.otpHash = sha256Hex(otp);
   session.otpExpiresAt = otpExpiresAt;
   session.status = "AWAITING_OTP";
+  session.lastSentAt = new Date();
   session.expiresAt = session.expiresAt.getTime() < otpExpiresAt.getTime() ? otpExpiresAt : session.expiresAt;
   await session.save();
 

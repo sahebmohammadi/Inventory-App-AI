@@ -6,6 +6,7 @@ import type {
   RegisterInput,
   TelegramCompleteInput,
   TelegramLinkConfirmInput,
+  TelegramResendInput,
   TelegramVerifyInput,
   User,
 } from "@inventory/shared";
@@ -31,6 +32,9 @@ interface MockTelegramSession {
   expiresAt: number;
   status: "AWAITING_START" | "AWAITING_OTP" | "AWAITING_PROFILE" | "CONSUMED";
   prefillDisplayName?: string;
+  attempts: number;
+  resends: number;
+  lastSentAt: number | null;
 }
 
 const telegramSessions = new Map<string, MockTelegramSession>();
@@ -40,10 +44,15 @@ const TELEGRAM_OTP_TTL_MS = 2 * 60 * 1000;
 const TELEGRAM_PROFILE_TTL_MS = 10 * 60 * 1000;
 /** Time-to-code, mirroring the real bot delivering `/start <nonce>` (client/CLAUDE.md mocks). */
 const TELEGRAM_AUTO_ADVANCE_MS = 3000;
+const TELEGRAM_MAX_OTP_ATTEMPTS = 3;
+const TELEGRAM_MAX_OTP_RESENDS = 3;
+const TELEGRAM_RESEND_COOLDOWN_MS = 60 * 1000;
 /** Known Telegram id — signs in immediately (auth PRD §4 step 4, case a). */
 const TELEGRAM_MOCK_CODE = "000000";
 /** Unrecognised Telegram id — advances to the profile step (auth PRD §4 step 4, case b). */
 const TELEGRAM_MOCK_NEW_CODE = "424242";
+/** Always "the right code, too late" — exercises the expired-code message without a 2-minute wait. */
+const TELEGRAM_MOCK_EXPIRED_CODE = "555555";
 const TELEGRAM_MOCK_PREFILL_NAME = "New Telegram Person";
 const TELEGRAM_MOCK_NEW_TELEGRAM_ID = 555_000_222;
 const TELEGRAM_MOCK_NEW_TELEGRAM_USERNAME = "new_mock_user";
@@ -84,6 +93,21 @@ function buildTelegramUser(): User {
 
 function errorBody(code: ErrorCode, message: string, details?: Record<string, unknown>) {
   return { error: { code, message, ...(details ? { details } : {}) } };
+}
+
+function telegramStatusPayload(session: MockTelegramSession) {
+  return {
+    status: session.status,
+    expiresAt: new Date(session.expiresAt).toISOString(),
+    attemptsLeft: Math.max(0, TELEGRAM_MAX_OTP_ATTEMPTS - session.attempts),
+    resendsLeft: Math.max(0, TELEGRAM_MAX_OTP_RESENDS - session.resends),
+    resendAvailableAt: session.lastSentAt
+      ? new Date(session.lastSentAt + TELEGRAM_RESEND_COOLDOWN_MS).toISOString()
+      : null,
+    ...(session.status === "AWAITING_PROFILE"
+      ? { prefill: { displayName: session.prefillDisplayName ?? "" } }
+      : {}),
+  };
 }
 
 function setMockCsrfCookie(): void {
@@ -218,6 +242,9 @@ export const handlers: HttpHandler[] = [
       createdAt: now,
       expiresAt: now + TELEGRAM_START_TTL_MS,
       status: "AWAITING_START",
+      attempts: 0,
+      resends: 0,
+      lastSentAt: null,
     });
 
     return HttpResponse.json({
@@ -240,6 +267,7 @@ export const handlers: HttpHandler[] = [
     if (session.status === "AWAITING_START" && Date.now() - session.createdAt >= TELEGRAM_AUTO_ADVANCE_MS) {
       session.status = "AWAITING_OTP";
       session.expiresAt = Date.now() + TELEGRAM_OTP_TTL_MS;
+      session.lastSentAt = Date.now();
     }
 
     if (Date.now() > session.expiresAt) {
@@ -249,18 +277,7 @@ export const handlers: HttpHandler[] = [
       });
     }
 
-    return HttpResponse.json({
-      data: {
-        status: session.status,
-        expiresAt: new Date(session.expiresAt).toISOString(),
-        attemptsLeft: 3,
-        resendsLeft: 3,
-        resendAvailableAt: null,
-        ...(session.status === "AWAITING_PROFILE"
-          ? { prefill: { displayName: session.prefillDisplayName ?? "" } }
-          : {}),
-      },
-    });
+    return HttpResponse.json({ data: telegramStatusPayload(session) });
   }),
 
   http.post("*/api/auth/telegram/verify", async ({ request }) => {
@@ -294,7 +311,54 @@ export const handlers: HttpHandler[] = [
       });
     }
 
-    return HttpResponse.json(errorBody("OTP_INVALID", "Incorrect code"), { status: 401 });
+    if (body.code === TELEGRAM_MOCK_EXPIRED_CODE) {
+      return HttpResponse.json(errorBody("OTP_EXPIRED", "This code has expired"), { status: 401 });
+    }
+
+    session.attempts += 1;
+    const attemptsLeft = Math.max(0, TELEGRAM_MAX_OTP_ATTEMPTS - session.attempts);
+    if (session.attempts >= TELEGRAM_MAX_OTP_ATTEMPTS) {
+      telegramSessions.delete(session.sessionId);
+    }
+    return HttpResponse.json(errorBody("OTP_INVALID", "Incorrect code", { attemptsLeft }), {
+      status: 401,
+    });
+  }),
+
+  http.post("*/api/auth/telegram/resend", async ({ request }) => {
+    const body = (await request.json()) as TelegramResendInput;
+    const session = telegramSessions.get(body.sessionId);
+
+    if (!session || session.status !== "AWAITING_OTP" || Date.now() > session.expiresAt) {
+      return HttpResponse.json(errorBody("SESSION_EXPIRED", "This sign-in attempt has expired"), {
+        status: 401,
+      });
+    }
+
+    if (session.resends >= TELEGRAM_MAX_OTP_RESENDS) {
+      return HttpResponse.json(
+        errorBody("RATE_LIMITED", "No more codes can be requested for this sign-in attempt"),
+        { status: 429 },
+      );
+    }
+
+    if (session.lastSentAt) {
+      const availableAt = session.lastSentAt + TELEGRAM_RESEND_COOLDOWN_MS;
+      if (availableAt > Date.now()) {
+        return HttpResponse.json(
+          errorBody("RATE_LIMITED", "Please wait before requesting a new code", {
+            retryAfter: Math.ceil((availableAt - Date.now()) / 1000),
+          }),
+          { status: 429 },
+        );
+      }
+    }
+
+    session.resends += 1;
+    session.lastSentAt = Date.now();
+    session.expiresAt = Date.now() + TELEGRAM_OTP_TTL_MS;
+
+    return HttpResponse.json({ data: telegramStatusPayload(session) });
   }),
 
   http.post("*/api/auth/telegram/complete", async ({ request }) => {

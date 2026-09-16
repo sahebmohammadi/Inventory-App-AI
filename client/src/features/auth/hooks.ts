@@ -4,6 +4,7 @@ import type {
   RegisterInput,
   TelegramCompleteInput,
   TelegramLinkConfirmInput,
+  TelegramResendInput,
   TelegramSessionStatusResponse,
   TelegramVerifyInput,
 } from "@inventory/shared";
@@ -87,6 +88,17 @@ export function useVerifyTelegramCode() {
         (old: TelegramSessionStatusResponse | undefined) =>
           old ? { ...old, status: response.status, prefill: response.prefill } : old,
       );
+    },
+  });
+}
+
+/** Resend's response is the same shape as the status poll — apply it straight to the cache. */
+export function useResendTelegramCode() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TelegramResendInput) => authApi.resendTelegramCode(input),
+    onSuccess: (response, variables) => {
+      queryClient.setQueryData(telegramSessionQueryKey(variables.sessionId), response);
     },
   });
 }

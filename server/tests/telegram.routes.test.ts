@@ -8,7 +8,9 @@ import { env } from "../src/config/env.js";
 import { AuthSession } from "../src/models/authSession.model.js";
 import { User } from "../src/models/user.model.js";
 import { setEmailService } from "../src/services/email/index.js";
+import { setTelegramSender } from "../src/services/telegram/telegramSender.js";
 import { CapturingEmailService } from "./helpers/capturingEmailService.js";
+import { CapturingTelegramSender } from "./helpers/capturingTelegramSender.js";
 import { cookieHeader, parseCookies } from "./helpers.js";
 import { createTestBot, startUpdate } from "./helpers/telegramBot.js";
 
@@ -17,10 +19,13 @@ const LINKED_TELEGRAM_ID = 555_000_111;
 const UNKNOWN_TELEGRAM_ID = 555_000_222;
 
 let emailService: CapturingEmailService;
+let telegramSender: CapturingTelegramSender;
 
 beforeEach(() => {
   emailService = new CapturingEmailService();
   setEmailService(emailService);
+  telegramSender = new CapturingTelegramSender();
+  setTelegramSender(telegramSender);
 });
 
 function deepLinkNonce(deepLink: string): string {
@@ -63,6 +68,15 @@ async function runBotStart(nonce: string, overrides: Partial<Parameters<typeof s
     startUpdate({ fromId: LINKED_TELEGRAM_ID, username: "theo_tg", firstName: "Theo", payload: nonce, ...overrides }),
   );
   return sent;
+}
+
+/** Starts a fresh Auth session and drives it to AWAITING_OTP for a known Telegram id. */
+async function startAndSendCode(): Promise<{ sessionId: string; code: string }> {
+  const start = await request(app).post("/api/auth/telegram/session").send();
+  const nonce = deepLinkNonce(start.body.data.deepLink);
+  const sent = await runBotStart(nonce);
+  const code = sent[0]!.text.match(/\d{6}/)![0];
+  return { sessionId: start.body.data.sessionId as string, code };
 }
 
 /** Drives a fresh Auth session through start -> bot /start -> verify for an unrecognised Telegram id. */
@@ -121,6 +135,24 @@ describe("GET /api/auth/telegram/session/:id", () => {
     expect(poll.body.data.status).toBe("AWAITING_OTP");
   });
 
+  it("reports resends left and when resend becomes available once AWAITING_OTP, surviving a fresh poll like a reload would", async () => {
+    const start = await request(app).post("/api/auth/telegram/session").send();
+    const nonce = deepLinkNonce(start.body.data.deepLink);
+    const sentAt = Date.now();
+
+    await runBotStart(nonce);
+
+    const poll = await request(app).get(`/api/auth/telegram/session/${start.body.data.sessionId}`);
+    expect(poll.body.data.resendsLeft).toBe(3);
+    const availableAt = new Date(poll.body.data.resendAvailableAt).getTime();
+    expect(availableAt).toBeGreaterThanOrEqual(sentAt + 59_000);
+    expect(availableAt).toBeLessThanOrEqual(sentAt + 61_000);
+
+    // A second poll (standing in for a page reload) reads the same server-derived value.
+    const reloadPoll = await request(app).get(`/api/auth/telegram/session/${start.body.data.sessionId}`);
+    expect(reloadPoll.body.data.resendAvailableAt).toBe(poll.body.data.resendAvailableAt);
+  });
+
   it("returns SESSION_EXPIRED for an unknown session id", async () => {
     const res = await request(app).get("/api/auth/telegram/session/not-a-real-id");
     expect(res.status).toBe(401);
@@ -176,14 +208,6 @@ describe("bot /start <nonce>", () => {
 });
 
 describe("POST /api/auth/telegram/verify", () => {
-  async function startAndSendCode() {
-    const start = await request(app).post("/api/auth/telegram/session").send();
-    const nonce = deepLinkNonce(start.body.data.deepLink);
-    const sent = await runBotStart(nonce);
-    const code = sent[0]!.text.match(/\d{6}/)![0];
-    return { sessionId: start.body.data.sessionId as string, code };
-  }
-
   it("signs in a known Telegram id: CONSUMED with the Account, and sets Device session cookies", async () => {
     await seedLinkedUser();
     const { sessionId, code } = await startAndSendCode();
@@ -205,7 +229,7 @@ describe("POST /api/auth/telegram/verify", () => {
     expect((await AuthSession.findOne({}))!.status).toBe("CONSUMED");
   });
 
-  it("rejects a wrong code with OTP_INVALID and sets no cookies", async () => {
+  it("rejects a wrong code with OTP_INVALID, sets no cookies, and reports attempts left", async () => {
     await seedLinkedUser();
     const { sessionId } = await startAndSendCode();
 
@@ -213,10 +237,14 @@ describe("POST /api/auth/telegram/verify", () => {
 
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("OTP_INVALID");
+    expect(res.body.error.details.attemptsLeft).toBe(2);
     expect(res.headers["set-cookie"]).toBeUndefined();
+
+    const poll = await request(app).get(`/api/auth/telegram/session/${sessionId}`);
+    expect(poll.body.data.attemptsLeft).toBe(2);
   });
 
-  it("destroys the Auth session on the third wrong code", async () => {
+  it("destroys the Auth session on the third wrong code, reporting zero attempts left, then SESSION_EXPIRED afterwards", async () => {
     await seedLinkedUser();
     const { sessionId } = await startAndSendCode();
 
@@ -225,11 +253,59 @@ describe("POST /api/auth/telegram/verify", () => {
         .post("/api/auth/telegram/verify")
         .send({ sessionId, code: "000000" });
       expect(res.body.error.code).toBe("OTP_INVALID");
+      expect(res.body.error.details.attemptsLeft).toBe(2 - i);
     }
 
     expect(await AuthSession.countDocuments({})).toBe(0);
     const poll = await request(app).get(`/api/auth/telegram/session/${sessionId}`);
     expect(poll.body.error.code).toBe("SESSION_EXPIRED");
+
+    const again = await request(app)
+      .post("/api/auth/telegram/verify")
+      .send({ sessionId, code: "111111" });
+    expect(again.body.error.code).toBe("SESSION_EXPIRED");
+  });
+
+  it("returns OTP_EXPIRED without using an attempt once the 2-minute window has passed", async () => {
+    await seedLinkedUser();
+    const { sessionId, code } = await startAndSendCode();
+
+    vi.setSystemTime(Date.now() + 2 * 60 * 1000 + 1000);
+
+    const res = await request(app).post("/api/auth/telegram/verify").send({ sessionId, code });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("OTP_EXPIRED");
+
+    const poll = await request(app).get(`/api/auth/telegram/session/${sessionId}`);
+    expect(poll.body.data.attemptsLeft).toBe(3);
+  });
+
+  it("never lets concurrent wrong codes double-count the same attempt (no lost updates)", async () => {
+    await seedLinkedUser();
+    const { sessionId } = await startAndSendCode();
+
+    // Five wrong guesses race at once — the session must still die by attempt 3, and a request
+    // that loses the race to the destroy sees SESSION_EXPIRED rather than a stale count.
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        request(app).post("/api/auth/telegram/verify").send({ sessionId, code: "000111" }),
+      ),
+    );
+
+    for (const res of results) {
+      expect(["OTP_INVALID", "SESSION_EXPIRED"]).toContain(res.body.error.code);
+    }
+
+    const nonZeroAttemptsLeft = results
+      .filter((res) => res.body.error.code === "OTP_INVALID")
+      .map((res) => res.body.error.details.attemptsLeft as number)
+      .filter((n) => n > 0);
+    // A lost update would let two concurrent guesses both land as "the same Nth guess" —
+    // atomic increments mean every reported non-zero count is unique.
+    expect(new Set(nonZeroAttemptsLeft).size).toBe(nonZeroAttemptsLeft.length);
+
+    expect(await AuthSession.countDocuments({})).toBe(0);
   });
 
   it("returns OTP_INVALID when verifying before /start", async () => {
@@ -276,6 +352,108 @@ describe("POST /api/auth/telegram/verify", () => {
     const minutesLeft = (session!.expiresAt.getTime() - Date.now()) / 60_000;
     expect(minutesLeft).toBeGreaterThan(9);
     expect(minutesLeft).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("POST /api/auth/telegram/resend", () => {
+  it("sends a new code, resets the 2-minute window, extends Auth session expiry, and doesn't reset attempts", async () => {
+    await seedLinkedUser();
+    const { sessionId } = await startAndSendCode();
+
+    await request(app).post("/api/auth/telegram/verify").send({ sessionId, code: "000000" });
+
+    vi.setSystemTime(Date.now() + 61 * 1000);
+
+    const res = await request(app).post("/api/auth/telegram/resend").send({ sessionId });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("AWAITING_OTP");
+    expect(res.body.data.attemptsLeft).toBe(2);
+    expect(res.body.data.resendsLeft).toBe(2);
+
+    expect(telegramSender.sent).toHaveLength(1);
+    expect(telegramSender.sent[0]!.telegramId).toBe(LINKED_TELEGRAM_ID);
+    const newCode = telegramSender.sent[0]!.text.match(/\d{6}/)![0];
+
+    const session = await AuthSession.findOne({});
+    expect(session!.attempts).toBe(1);
+    const otpMinutesLeft = (session!.otpExpiresAt!.getTime() - Date.now()) / 60_000;
+    expect(otpMinutesLeft).toBeGreaterThan(1.9);
+    expect(otpMinutesLeft).toBeLessThanOrEqual(2);
+
+    const verifyRes = await request(app)
+      .post("/api/auth/telegram/verify")
+      .send({ sessionId, code: newCode });
+    expect(verifyRes.body.data.status).toBe("CONSUMED");
+  });
+
+  it("rejects a resend before 60s since the last send with RATE_LIMITED and a retryAfter", async () => {
+    await seedLinkedUser();
+    const { sessionId } = await startAndSendCode();
+
+    vi.setSystemTime(Date.now() + 30 * 1000);
+
+    const res = await request(app).post("/api/auth/telegram/resend").send({ sessionId });
+
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe("RATE_LIMITED");
+    expect(res.body.error.details.retryAfter).toBeGreaterThan(0);
+    expect(res.body.error.details.retryAfter).toBeLessThanOrEqual(30);
+
+    const session = await AuthSession.findOne({});
+    expect(session!.resends).toBe(0);
+  });
+
+  it("rejects a fourth resend with RATE_LIMITED even after the cooldown has passed", async () => {
+    await seedLinkedUser();
+    const { sessionId } = await startAndSendCode();
+
+    for (let i = 0; i < 3; i++) {
+      vi.setSystemTime(Date.now() + 61 * 1000);
+      const res = await request(app).post("/api/auth/telegram/resend").send({ sessionId });
+      expect(res.status).toBe(200);
+    }
+
+    vi.setSystemTime(Date.now() + 61 * 1000);
+    const fourth = await request(app).post("/api/auth/telegram/resend").send({ sessionId });
+
+    expect(fourth.status).toBe(429);
+    expect(fourth.body.error.code).toBe("RATE_LIMITED");
+    expect(telegramSender.sent).toHaveLength(3);
+  });
+
+  it("never lets concurrent resends push the resend count past the cap of 3", async () => {
+    await seedLinkedUser();
+    const { sessionId } = await startAndSendCode();
+    vi.setSystemTime(Date.now() + 61 * 1000);
+
+    // Five requests race past the cooldown at once — the cap must still hold to exactly 3.
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => request(app).post("/api/auth/telegram/resend").send({ sessionId })),
+    );
+
+    const succeeded = results.filter((res) => res.status === 200);
+    expect(succeeded.length).toBeLessThanOrEqual(3);
+
+    const session = await AuthSession.findOne({});
+    expect(session!.resends).toBe(succeeded.length);
+    expect(session!.resends).toBeLessThanOrEqual(3);
+  });
+
+  it("returns SESSION_EXPIRED for a resend outside AWAITING_OTP", async () => {
+    const sessionId = await startVerifyToProfile();
+
+    const res = await request(app).post("/api/auth/telegram/resend").send({ sessionId });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("SESSION_EXPIRED");
+  });
+
+  it("returns SESSION_EXPIRED for a resend on an unknown session id", async () => {
+    const res = await request(app).post("/api/auth/telegram/resend").send({ sessionId: "not-a-real-id" });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe("SESSION_EXPIRED");
   });
 });
 

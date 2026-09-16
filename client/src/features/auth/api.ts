@@ -6,6 +6,7 @@ import type {
   TelegramCompleteResponse,
   TelegramLinkConfirmInput,
   TelegramLinkConfirmResponse,
+  TelegramResendInput,
   TelegramSessionStartResponse,
   TelegramSessionStatusResponse,
   TelegramVerifyInput,
@@ -52,6 +53,16 @@ export async function verifyTelegramCode(
   input: TelegramVerifyInput,
 ): Promise<TelegramVerifyResponse> {
   const res = await api.post<{ data: TelegramVerifyResponse }>(ROUTES.auth.telegramVerify, input);
+  return res.data.data;
+}
+
+export async function resendTelegramCode(
+  input: TelegramResendInput,
+): Promise<TelegramSessionStatusResponse> {
+  const res = await api.post<{ data: TelegramSessionStatusResponse }>(
+    ROUTES.auth.telegramResend,
+    input,
+  );
   return res.data.data;
 }
 

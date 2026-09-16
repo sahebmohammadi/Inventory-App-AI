@@ -5,6 +5,7 @@ import type {
   RegisterInput,
   TelegramCompleteInput,
   TelegramLinkConfirmInput,
+  TelegramResendInput,
   TelegramVerifyInput,
 } from "@inventory/shared";
 
@@ -18,6 +19,7 @@ import { completeTelegramProfile } from "../services/auth/telegramComplete.servi
 import { confirmTelegramLink } from "../services/auth/telegramLinkConfirm.service.js";
 import {
   getTelegramSessionStatus,
+  resendTelegramCode,
   startTelegramSession,
   verifyTelegramCode,
 } from "../services/auth/telegramSession.service.js";
@@ -138,6 +140,15 @@ export async function telegramVerify(req: Request, res: Response, next: NextFunc
       applySessionCookies(res, tokens);
     }
     sendData(res, response, 200);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function telegramResend(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const status = await resendTelegramCode(req.body as TelegramResendInput);
+    sendData(res, status, 200);
   } catch (err) {
     next(err);
   }

@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import type {
+  TelegramResendInput,
   TelegramSessionStartResponse,
   TelegramSessionStatusResponse,
   TelegramVerifyInput,
@@ -8,15 +9,18 @@ import type {
 
 import { env } from "../../config/env.js";
 import { AppError } from "../../lib/AppError.js";
-import { hashesMatch, randomTokenHex, sha256Hex } from "../../lib/crypto.js";
+import { hashesMatch, randomOtp, randomTokenHex, sha256Hex } from "../../lib/crypto.js";
 import { AuthSession, type AuthSessionDoc } from "../../models/authSession.model.js";
 import { User } from "../../models/user.model.js";
+import { getTelegramSender } from "../telegram/telegramSender.js";
 import { issueSession, type SessionTokens } from "./session.service.js";
 import { toUserEntity } from "./user.mapper.js";
 
 const START_TTL_MS = 5 * 60 * 1000;
 export const OTP_TTL_MS = 2 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 3;
+const MAX_OTP_RESENDS = 3;
+const RESEND_COOLDOWN_MS = 60 * 1000;
 
 export async function findLiveSession(sessionId: string): Promise<AuthSessionDoc | null> {
   const session = await AuthSession.findOne({ sessionIdHash: sha256Hex(sessionId) });
@@ -50,6 +54,23 @@ export async function startTelegramSession(): Promise<TelegramSessionStartRespon
   };
 }
 
+function resendAvailableAt(session: AuthSessionDoc): string | null {
+  return session.lastSentAt ? new Date(session.lastSentAt.getTime() + RESEND_COOLDOWN_MS).toISOString() : null;
+}
+
+function buildStatusResponse(session: AuthSessionDoc): TelegramSessionStatusResponse {
+  return {
+    status: session.status,
+    expiresAt: session.expiresAt.toISOString(),
+    attemptsLeft: Math.max(0, MAX_OTP_ATTEMPTS - session.attempts),
+    resendsLeft: Math.max(0, MAX_OTP_RESENDS - session.resends),
+    resendAvailableAt: resendAvailableAt(session),
+    ...(session.status === "AWAITING_PROFILE"
+      ? { prefill: { displayName: session.prefillDisplayName ?? "" } }
+      : {}),
+  };
+}
+
 /** GET /auth/telegram/session/:id — polled every 2s while the handshake is live. */
 export async function getTelegramSessionStatus(
   sessionId: string,
@@ -59,16 +80,67 @@ export async function getTelegramSessionStatus(
     throw new AppError("SESSION_EXPIRED", "This sign-in attempt has expired");
   }
 
-  return {
-    status: session.status,
-    expiresAt: session.expiresAt.toISOString(),
-    attemptsLeft: Math.max(0, MAX_OTP_ATTEMPTS - session.attempts),
-    resendsLeft: 3,
-    resendAvailableAt: null,
-    ...(session.status === "AWAITING_PROFILE"
-      ? { prefill: { displayName: session.prefillDisplayName ?? "" } }
-      : {}),
-  };
+  return buildStatusResponse(session);
+}
+
+/**
+ * POST /auth/telegram/resend. Only live while `AWAITING_OTP`; resets the 2-minute OTP window
+ * without touching `attempts`, extends the Auth session to cover the new window, and is capped
+ * at 3 resends per session with a 60s cooldown measured from the last send (the original code
+ * included, so the first resend is gated exactly like every one after it).
+ *
+ * The Telegram send happens before any write, so a failed send never invalidates the code the
+ * person already has. The write that follows is a single atomic `findOneAndUpdate` re-checking
+ * `resends < MAX_OTP_RESENDS` — two concurrent resends can't both slip past the cap the way two
+ * `session.save()` calls built on a stale in-memory read could.
+ */
+export async function resendTelegramCode(input: TelegramResendInput): Promise<TelegramSessionStatusResponse> {
+  const session = await findLiveSession(input.sessionId);
+  if (!session || session.status !== "AWAITING_OTP" || session.telegramId == null) {
+    throw new AppError("SESSION_EXPIRED", "This sign-in attempt has expired");
+  }
+
+  if (session.resends >= MAX_OTP_RESENDS) {
+    throw new AppError("RATE_LIMITED", "No more codes can be requested for this sign-in attempt");
+  }
+
+  const now = Date.now();
+  if (session.lastSentAt) {
+    const availableAt = session.lastSentAt.getTime() + RESEND_COOLDOWN_MS;
+    if (availableAt > now) {
+      throw new AppError("RATE_LIMITED", "Please wait before requesting a new code", {
+        retryAfter: Math.ceil((availableAt - now) / 1000),
+      });
+    }
+  }
+
+  const otp = randomOtp();
+  const otpExpiresAt = new Date(now + OTP_TTL_MS);
+
+  await getTelegramSender().sendMessage(
+    session.telegramId,
+    `Your new sign-in code is ${otp}\n\nNever share this code with anyone, even someone claiming to be support.`,
+  );
+
+  const updated = await AuthSession.findOneAndUpdate(
+    { _id: session._id, status: "AWAITING_OTP", resends: { $lt: MAX_OTP_RESENDS } },
+    {
+      $set: {
+        otpHash: sha256Hex(otp),
+        otpExpiresAt,
+        lastSentAt: new Date(now),
+        ...(session.expiresAt.getTime() < otpExpiresAt.getTime() ? { expiresAt: otpExpiresAt } : {}),
+      },
+      $inc: { resends: 1 },
+    },
+    { returnDocument: "after" },
+  );
+
+  if (!updated) {
+    throw new AppError("RATE_LIMITED", "Please wait before requesting a new code");
+  }
+
+  return buildStatusResponse(updated);
 }
 
 /**
@@ -95,13 +167,22 @@ export async function verifyTelegramCode(
   }
 
   if (!hashesMatch(sha256Hex(input.code), session.otpHash)) {
-    session.attempts += 1;
-    if (session.attempts >= MAX_OTP_ATTEMPTS) {
-      await session.deleteOne();
-    } else {
-      await session.save();
+    // `$inc` is atomic at the document level — unlike a `session.attempts += 1; session.save()`
+    // built on a stale in-memory read, two concurrent wrong guesses can't both land as +1.
+    const updated = await AuthSession.findOneAndUpdate(
+      { _id: session._id },
+      { $inc: { attempts: 1 } },
+      { returnDocument: "after" },
+    );
+    if (!updated) {
+      // A concurrent guess already reached the limit and destroyed the session first.
+      throw new AppError("SESSION_EXPIRED", "This sign-in attempt has expired");
     }
-    throw new AppError("OTP_INVALID", "Incorrect code");
+    const attemptsLeft = Math.max(0, MAX_OTP_ATTEMPTS - updated.attempts);
+    if (updated.attempts >= MAX_OTP_ATTEMPTS) {
+      await AuthSession.deleteOne({ _id: updated._id });
+    }
+    throw new AppError("OTP_INVALID", "Incorrect code", { attemptsLeft });
   }
 
   const user = session.telegramId != null ? await User.findOne({ telegramId: session.telegramId }) : null;
