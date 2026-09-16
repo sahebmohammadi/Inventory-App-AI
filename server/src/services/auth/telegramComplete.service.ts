@@ -1,11 +1,12 @@
 import type { Request } from "express";
 import type { TelegramCompleteInput, TelegramCompleteResponse } from "@inventory/shared";
 
-import { env } from "../../config/env.js";
 import { AppError } from "../../lib/AppError.js";
 import { User, type UserDoc } from "../../models/user.model.js";
 import type { AuthSessionDoc } from "../../models/authSession.model.js";
-import { getEmailService } from "../email/index.js";
+import { buildAppLink } from "../../lib/appLink.js";
+import { devMailUrlFor } from "../email/devMailUrl.js";
+import { dispatchEmail } from "../email/emailDispatch.js";
 import { resolveBootstrapAccountFields } from "./accountBootstrap.service.js";
 import { issueSession, type SessionTokens } from "./session.service.js";
 import { findLiveSession } from "./telegramSession.service.js";
@@ -27,19 +28,20 @@ async function beginLinkConfirmation(
     telegramId: session.telegramId,
     telegramUsername: session.telegramUsername,
   });
-  const url = `${env.CLIENT_ORIGIN}/link-telegram?token=${rawToken}`;
+  const url = buildAppLink("/link-telegram", rawToken);
 
-  await getEmailService().sendTelegramLinkConfirmation(account.email, {
-    displayName: account.displayName,
-    url,
-    telegramUsername: session.telegramUsername,
-  });
+  dispatchEmail(account._id, "TELEGRAM_LINK", (email) =>
+    email.sendTelegramLinkConfirmation(account.email, {
+      displayName: account.displayName,
+      url,
+      telegramUsername: session.telegramUsername,
+    }),
+  );
 
   session.status = "AWAITING_EMAIL_CONFIRM";
   await session.save();
 
-  const devMailUrl =
-    env.MAIL_DRIVER === "console" && env.NODE_ENV !== "production" ? url : undefined;
+  const devMailUrl = devMailUrlFor(url);
 
   return { status: "AWAITING_EMAIL_CONFIRM", ...(devMailUrl ? { devMailUrl } : {}) };
 }
@@ -103,11 +105,10 @@ export async function completeTelegramProfile(
 
   if (!isFirstAccount) {
     const rawToken = await issueVerificationToken(user._id, "EMAIL_VERIFY");
-    const url = `${env.CLIENT_ORIGIN}/verify-email?token=${rawToken}`;
-    await getEmailService().sendEmailVerification(user.email, {
-      displayName: user.displayName,
-      url,
-    });
+    const url = buildAppLink("/verify-email", rawToken);
+    dispatchEmail(user._id, "EMAIL_VERIFY", (email) =>
+      email.sendEmailVerification(user.email, { displayName: user.displayName, url }),
+    );
   }
 
   session.status = "CONSUMED";

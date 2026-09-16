@@ -3,6 +3,9 @@ import type { AccountStatus, Role } from "@inventory/shared";
 
 import { AppError } from "../lib/AppError.js";
 
+export type EmailMessageType =
+  "EMAIL_VERIFY" | "PASSWORD_RESET" | "TELEGRAM_LINK" | "ACCOUNT_STATUS_CHANGED";
+
 export interface UserAttrs {
   displayName: string;
   email: string;
@@ -18,6 +21,9 @@ export interface UserAttrs {
   statusChangedAt: Date | null;
   statusChangedBy: Types.ObjectId | null;
   lastLoginAt: Date | null;
+  /** Set by email Dispatch on a permanent send failure; cleared by the Account's next successful send. */
+  lastEmailFailedAt: Date | null;
+  lastEmailFailedType: EmailMessageType | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,6 +57,8 @@ const userSchema = new Schema<UserAttrs>(
     statusChangedAt: { type: Date, default: null },
     statusChangedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     lastLoginAt: { type: Date, default: null },
+    lastEmailFailedAt: { type: Date, default: null },
+    lastEmailFailedType: { type: String, default: null },
   },
   { timestamps: true },
 );

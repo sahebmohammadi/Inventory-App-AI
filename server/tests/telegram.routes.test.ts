@@ -8,6 +8,7 @@ import { env } from "../src/config/env.js";
 import { AuthSession } from "../src/models/authSession.model.js";
 import { RateLimitHit } from "../src/models/rateLimitHit.model.js";
 import { User } from "../src/models/user.model.js";
+import { setEmailDispatchBaseDelayMs, waitForEmailDispatches } from "../src/services/email/emailDispatch.js";
 import { setEmailService } from "../src/services/email/index.js";
 import { setTelegramSender } from "../src/services/telegram/telegramSender.js";
 import { CapturingEmailService } from "./helpers/capturingEmailService.js";
@@ -25,6 +26,7 @@ let telegramSender: CapturingTelegramSender;
 beforeEach(() => {
   emailService = new CapturingEmailService();
   setEmailService(emailService);
+  setEmailDispatchBaseDelayMs(0);
   telegramSender = new CapturingTelegramSender();
   setTelegramSender(telegramSender);
 });
@@ -38,6 +40,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+  await waitForEmailDispatches();
   vi.useRealTimers();
   await Promise.all([User.deleteMany({}), AuthSession.deleteMany({}), RateLimitHit.deleteMany({})]);
 });
@@ -525,7 +528,7 @@ describe("POST /api/auth/telegram/complete", () => {
 
     expect(emailService.emailVerifications).toHaveLength(1);
     expect(emailService.emailVerifications[0]!.to).toBe("nadia@example.com");
-    expect(emailService.emailVerifications[0]!.data.url.startsWith(env.CLIENT_ORIGIN)).toBe(true);
+    expect(emailService.emailVerifications[0]!.data.url.startsWith(`${env.APP_URL}/verify-email?token=`)).toBe(true);
   });
 
   it("bootstraps the first account ever through Telegram as ADMIN + ACTIVE + verified, with no email sent", async () => {
@@ -614,7 +617,7 @@ describe("POST /api/auth/telegram/complete", () => {
     expect(emailService.telegramLinkConfirmations).toHaveLength(1);
     const sent = emailService.telegramLinkConfirmations[0]!;
     expect(sent.to).toBe("priya@example.com");
-    expect(sent.data.url.startsWith(env.CLIENT_ORIGIN)).toBe(true);
+    expect(sent.data.url.startsWith(`${env.APP_URL}/link-telegram?token=`)).toBe(true);
     expect(res.body.data.devMailUrl).toBe(sent.data.url);
 
     const unchanged = await User.findById(passwordUser._id);
@@ -765,5 +768,121 @@ describe("POST /api/auth/telegram/link/confirm", () => {
     expect(res.body.error.code).toBe("TELEGRAM_ALREADY_LINKED");
     const unchanged = await User.findOne({ email });
     expect(unchanged!.telegramId).toBeUndefined();
+  });
+});
+
+describe("email Dispatch (through Telegram completion)", () => {
+  async function createPasswordAccount(email = "priya@example.com") {
+    return User.create({
+      displayName: "Priya Password",
+      email,
+      passwordHash: "not-a-real-hash",
+      role: "STAFF",
+      status: "ACTIVE",
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+      mustChangePassword: false,
+      statusChangedAt: null,
+      statusChangedBy: null,
+      lastLoginAt: null,
+    });
+  }
+
+  async function completeWithEmail(email: string) {
+    const sessionId = await startVerifyToProfile();
+    return request(app).post("/api/auth/telegram/complete").send({ sessionId, displayName: "Nadia New", email });
+  }
+
+  it("retries a failing send and delivers on the third attempt, leaving no failure recorded", async () => {
+    const account = await createPasswordAccount();
+    emailService.failNextSends(2);
+
+    const res = await completeWithEmail(account.email);
+    await waitForEmailDispatches();
+
+    expect(res.status).toBe(200);
+    expect(emailService.attempts).toBe(3);
+    expect(emailService.telegramLinkConfirmations).toHaveLength(1);
+    const reloaded = await User.findById(account._id);
+    expect(reloaded!.lastEmailFailedAt).toBeNull();
+    expect(reloaded!.lastEmailFailedType).toBeNull();
+  });
+
+  it("stops after 3 attempts, never fails the request, and records the failure on the Account", async () => {
+    const account = await createPasswordAccount();
+    emailService.failNextSends(10);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await completeWithEmail(account.email);
+    await waitForEmailDispatches();
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("AWAITING_EMAIL_CONFIRM");
+    expect(emailService.attempts).toBe(3);
+    expect(emailService.telegramLinkConfirmations).toHaveLength(0);
+
+    const reloaded = await User.findById(account._id);
+    expect(reloaded!.lastEmailFailedAt).toBeInstanceOf(Date);
+    expect(reloaded!.lastEmailFailedType).toBe("TELEGRAM_LINK");
+    errorSpy.mockRestore();
+  });
+
+  it("records a failed Email verification for a Telegram-created Account without failing sign-up", async () => {
+    await seedLinkedUser();
+    emailService.failNextSends(10);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await completeWithEmail("nadia@example.com");
+    await waitForEmailDispatches();
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe("CONSUMED");
+    const created = await User.findOne({ email: "nadia@example.com" });
+    expect(created!.lastEmailFailedType).toBe("EMAIL_VERIFY");
+    errorSpy.mockRestore();
+  });
+
+  it("clears the recorded failure once a later email to the Account succeeds", async () => {
+    const account = await createPasswordAccount();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    emailService.failNextSends(3);
+    await completeWithEmail(account.email);
+    await waitForEmailDispatches();
+    expect((await User.findById(account._id))!.lastEmailFailedAt).toBeInstanceOf(Date);
+
+    await completeWithEmail(account.email);
+    await waitForEmailDispatches();
+
+    const reloaded = await User.findById(account._id);
+    expect(emailService.telegramLinkConfirmations).toHaveLength(1);
+    expect(reloaded!.lastEmailFailedAt).toBeNull();
+    expect(reloaded!.lastEmailFailedType).toBeNull();
+    errorSpy.mockRestore();
+  });
+
+  it("logs the Account id, message type and error on permanent failure, but never the link or token", async () => {
+    const account = await createPasswordAccount();
+    emailService.failNextSends(10);
+    const logged: string[] = [];
+    const capture = (...args: unknown[]) => {
+      logged.push(args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : String(a))).join(" "));
+    };
+    const spies = [
+      vi.spyOn(console, "log").mockImplementation(capture),
+      vi.spyOn(console, "warn").mockImplementation(capture),
+      vi.spyOn(console, "error").mockImplementation(capture),
+    ];
+
+    const res = await completeWithEmail(account.email);
+    await waitForEmailDispatches();
+    spies.forEach((spy) => spy.mockRestore());
+
+    const token = new URL(res.body.data.devMailUrl as string).searchParams.get("token")!;
+    const output = logged.join("\n");
+    expect(output).toContain(String(account._id));
+    expect(output).toContain("TELEGRAM_LINK");
+    expect(output).toContain("Simulated mail provider outage");
+    expect(output).not.toContain(token);
+    expect(output).not.toContain("link-telegram");
   });
 });
