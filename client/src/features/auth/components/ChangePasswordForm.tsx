@@ -8,8 +8,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 
 import { useChangePassword } from "../hooks";
 import { landingRouteFor } from "../lib/landingRoute";
@@ -58,9 +58,8 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
       {!forced && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="currentPassword">Current password</Label>
-          <Input
+          <PasswordInput
             id="currentPassword"
-            type="password"
             autoComplete="current-password"
             {...register("currentPassword")}
           />
@@ -71,9 +70,8 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
       )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="newPassword">New password</Label>
-        <Input
+        <PasswordInput
           id="newPassword"
-          type="password"
           autoComplete="new-password"
           {...register("newPassword")}
         />
