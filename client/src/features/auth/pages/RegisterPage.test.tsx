@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import * as authApi from "@/features/auth/api";
 import { MOCK_RATE_LIMITED_EMAIL } from "@/mocks/handlers";
 
-import { HomePage } from "./HomePage";
+import { PlaceholderPage } from "@/app/shell/PlaceholderPage";
 import { RegisterPage } from "./RegisterPage";
 import { VerifyEmailPage } from "./VerifyEmailPage";
 
@@ -17,7 +17,7 @@ function renderRegisterPage(initialEntry: string) {
     [
       { path: "/register", element: <RegisterPage /> },
       { path: "/login", element: <p>Login page</p> },
-      { path: "/home", element: <HomePage /> },
+      { path: "/dashboard", element: <PlaceholderPage title="Dashboard" /> },
       { path: "/verify-email", element: <VerifyEmailPage /> },
     ],
     { initialEntries: [initialEntry] },
@@ -70,8 +70,8 @@ describe("after registering", () => {
 
     await submitRegistration(user, "first@example.com");
 
-    expect(await screen.findByText("Signed in")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/home");
+    expect(await screen.findByText("Dashboard")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/dashboard");
   });
 
   it("sends a later (unverified) Account to /verify-email with its address and the dev link", async () => {

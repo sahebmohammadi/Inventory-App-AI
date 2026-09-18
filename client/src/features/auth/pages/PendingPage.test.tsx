@@ -41,7 +41,7 @@ describe("PendingPage", () => {
 
     await vi.advanceTimersByTimeAsync(1000);
 
-    expect(await screen.findByText("Stub /home")).toBeInTheDocument();
+    expect(await screen.findByText("Stub /dashboard")).toBeInTheDocument();
     expect(meRequests).toHaveLength(2);
   });
 
@@ -50,8 +50,8 @@ describe("PendingPage", () => {
 
     const router = renderGatePage("/pending", <PendingPage />);
 
-    expect(await screen.findByText("Stub /home")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/home");
+    expect(await screen.findByText("Stub /dashboard")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/dashboard");
   });
 
   it("signs out to /login", async () => {

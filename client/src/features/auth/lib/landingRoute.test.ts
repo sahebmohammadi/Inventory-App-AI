@@ -15,7 +15,7 @@ const cases = [
   { emailVerified: true, mustChangePassword: true, status: "REJECTED", route: "/change-password" },
   { emailVerified: true, mustChangePassword: false, status: "REJECTED", route: "/rejected" },
   { emailVerified: true, mustChangePassword: false, status: "PENDING", route: "/pending" },
-  { emailVerified: true, mustChangePassword: false, status: "ACTIVE", route: "/home" },
+  { emailVerified: true, mustChangePassword: false, status: "ACTIVE", route: "/dashboard" },
 ] as const;
 
 describe("landingRouteFor", () => {

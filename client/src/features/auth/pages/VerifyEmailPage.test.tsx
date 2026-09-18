@@ -31,7 +31,7 @@ function renderVerifyEmailPage(entry: string | { pathname: string; state: unknow
       { path: "/verify-email", element: <VerifyEmailPage /> },
       { path: "/login", element: <p>Login page</p> },
       { path: "/pending", element: <p>Pending page</p> },
-      { path: "/home", element: <p>Home page</p> },
+      { path: "/dashboard", element: <p>Home page</p> },
     ],
     { initialEntries: [entry] },
   );

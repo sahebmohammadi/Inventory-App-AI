@@ -8,11 +8,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MOCK_RATE_LIMITED_EMAIL, rateLimitedResponse, seedMockAccount } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 
-import { HomePage } from "./HomePage";
 import * as authApi from "@/features/auth/api";
+import { useMe } from "@/features/auth/hooks";
 
 import { LoginPage } from "./LoginPage";
 import { VerifyEmailPage } from "./VerifyEmailPage";
+
+/** Stands in for the dashboard, echoing the session so sign-in round-trips stay observable. */
+function DashboardStub() {
+  const meQuery = useMe();
+  return (
+    <div>
+      <h1>Dashboard</h1>
+      <p>{meQuery.data?.email}</p>
+    </div>
+  );
+}
 
 /** The mock auto-advances AWAITING_START -> AWAITING_OTP after 3s; the client polls every 2s. */
 const OTP_PANEL_TIMEOUT = 8000;
@@ -22,7 +33,7 @@ function renderLoginPage(initialEntry: string) {
   const router = createMemoryRouter(
     [
       { path: "/login", element: <LoginPage /> },
-      { path: "/home", element: <HomePage /> },
+      { path: "/dashboard", element: <DashboardStub /> },
       { path: "/verify-email", element: <VerifyEmailPage /> },
     ],
     { initialEntries: [initialEntry] },
@@ -61,7 +72,7 @@ describe("Telegram sign-in tab", () => {
       await user.type(input, "000000");
 
       expect(await screen.findByText("telegram.user@example.com")).toBeInTheDocument();
-      expect(screen.getByText("Signed in")).toBeInTheDocument();
+      expect(screen.getByText("Dashboard")).toBeInTheDocument();
     },
     OTP_PANEL_TIMEOUT + 5000,
   );
@@ -208,7 +219,7 @@ describe("Telegram sign-in — unrecognised Telegram id", () => {
       await user.click(screen.getByRole("button", { name: /continue/i }));
 
       expect(await screen.findByText("brandnew@example.com")).toBeInTheDocument();
-      expect(screen.getByText("Signed in")).toBeInTheDocument();
+      expect(screen.getByText("Dashboard")).toBeInTheDocument();
     },
     OTP_PANEL_TIMEOUT + 5000,
   );

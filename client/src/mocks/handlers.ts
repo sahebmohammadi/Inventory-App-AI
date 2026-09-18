@@ -248,6 +248,7 @@ export function seedMockAccount(input: {
   telegramUsername?: string;
   password?: string;
   hasPassword?: boolean;
+  role?: User["role"];
   status?: User["status"];
   statusReason?: string;
   mustChangePassword?: boolean;
@@ -265,7 +266,7 @@ export function seedMockAccount(input: {
     hasPassword,
     telegramId: input.telegramId,
     telegramUsername: input.telegramUsername,
-    role: "STAFF",
+    role: input.role ?? "STAFF",
     status: input.status ?? "ACTIVE",
     ...(input.statusReason ? { statusReason: input.statusReason } : {}),
     mustChangePassword: input.mustChangePassword ?? false,

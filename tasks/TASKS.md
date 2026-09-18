@@ -59,6 +59,12 @@ Sub-PRD: `01`. Nothing else is reachable without this.
     `/reset-password`, `/change-password`.
   - Seed: none new.
 
+- [x] **Task 1c½ — App shell**
+  - Server: none.
+  - Client: sidebar + topbar per PRD §7, mobile drawer, `AuthLayout`/`AppLayout` split,
+    placeholder routes for every nav target.
+  - Seed: none new.
+
 - [ ] **Task 1d — Profile & sessions**
   - Server: credential add/unlink endpoints, active-sessions listing, logout-all.
   - Client: `/profile` (credential panel, sessions list, sign-out-everywhere).
