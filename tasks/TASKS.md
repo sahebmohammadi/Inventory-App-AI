@@ -65,6 +65,13 @@ Sub-PRD: `01`. Nothing else is reachable without this.
     placeholder routes for every nav target.
   - Seed: none new.
 
+- [x] **Task 1c¾ — Route guards and `/app` base path**
+  - Server: none.
+  - Client: signed-in pages move under `/app/*`; route middleware keeps Guests off app and Gate
+    screens (`/login?next=`), signed-in people off guest-only pages, Accounts with a Gate on their
+    Gate screen, and STAFF off admin pages (in-shell "no access").
+  - Seed: none new.
+
 - [ ] **Task 1d — Profile & sessions**
   - Server: credential add/unlink endpoints, active-sessions listing, logout-all.
   - Client: `/profile` (credential panel, sessions list, sign-out-everywhere).

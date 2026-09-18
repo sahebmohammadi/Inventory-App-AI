@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { landingRouteFor } from "./landingRoute";
+import { landingRouteFor, postSignInRoute } from "./landingRoute";
 
 // Every combination of the three inputs, spelled out so precedence is visible row by row.
 const cases = [
@@ -15,7 +15,7 @@ const cases = [
   { emailVerified: true, mustChangePassword: true, status: "REJECTED", route: "/change-password" },
   { emailVerified: true, mustChangePassword: false, status: "REJECTED", route: "/rejected" },
   { emailVerified: true, mustChangePassword: false, status: "PENDING", route: "/pending" },
-  { emailVerified: true, mustChangePassword: false, status: "ACTIVE", route: "/dashboard" },
+  { emailVerified: true, mustChangePassword: false, status: "ACTIVE", route: "/app/dashboard" },
 ] as const;
 
 describe("landingRouteFor", () => {
@@ -25,4 +25,27 @@ describe("landingRouteFor", () => {
       expect(landingRouteFor({ emailVerified, mustChangePassword, status })).toBe(route);
     },
   );
+});
+
+describe("postSignInRoute", () => {
+  const admitted = { emailVerified: true, mustChangePassword: false, status: "ACTIVE" } as const;
+  const pending = { ...admitted, status: "PENDING" } as const;
+
+  it("returns to the page a Guest was sent away from", () => {
+    const params = new URLSearchParams({ next: "/app/products?search=bolt" });
+    expect(postSignInRoute(admitted, params)).toBe("/app/products?search=bolt");
+  });
+
+  it("sends an Account with a Gate to its Gate screen, ignoring next", () => {
+    expect(postSignInRoute(pending, new URLSearchParams({ next: "/app/products" }))).toBe(
+      "/pending",
+    );
+  });
+
+  it("falls back to the dashboard when next is missing or unsafe", () => {
+    expect(postSignInRoute(admitted, new URLSearchParams())).toBe("/app/dashboard");
+    expect(postSignInRoute(admitted, new URLSearchParams({ next: "//evil.example" }))).toBe(
+      "/app/dashboard",
+    );
+  });
 });

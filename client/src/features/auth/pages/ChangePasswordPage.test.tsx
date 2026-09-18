@@ -48,7 +48,7 @@ describe("ChangePasswordPage voluntary mode", () => {
     await user.type(screen.getByLabelText(/new password/i), NEW_PASSWORD);
     await user.click(screen.getByRole("button", { name: /change password/i }));
 
-    expect(await screen.findByText("Stub /dashboard")).toBeInTheDocument();
+    expect(await screen.findByText("Stub /app/dashboard")).toBeInTheDocument();
     expect(authRequests.slice(-3)).toEqual([
       "/api/auth/password/change",
       "/api/auth/refresh",

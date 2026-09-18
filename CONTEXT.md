@@ -33,3 +33,17 @@ _Avoid_: Email verification (a separate step that marks the email verified)
 **Email verification**:
 Proving the Account's email address is real, which makes it approvable. Link confirmation does not count as Email verification.
 _Avoid_: Confirmation, activation
+
+## Access
+
+**Guest**:
+A browser with no Device session. A Guest can reach the sign-in pages and emailed links, nothing else.
+_Avoid_: Logged out, anonymous, unauthorized
+
+**Gate**:
+A state of a signed-in Account that keeps it out of the app until resolved: unverified email, forced password change, pending approval, or rejected. An Account with a Gate still holds a Device session; being signed in is not being let in.
+_Avoid_: Blocked, locked, unauthorized
+
+**Gate screen**:
+The page that explains one Gate and offers its way out. An Account with more than one Gate sees the screen for the first one in this order: unverified email, forced password change, rejected, pending.
+_Avoid_: Error page, blocked page

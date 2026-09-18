@@ -3,7 +3,7 @@ import { authSchemas } from "@inventory/shared";
 import type { LoginInput } from "@inventory/shared";
 import { isAxiosError } from "axios";
 import { useForm } from "react-hook-form";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,12 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 
 import { useLogin } from "../hooks";
-import { landingRouteFor } from "../lib/landingRoute";
+import { postSignInRoute } from "../lib/landingRoute";
 import { rateLimitMessage } from "../lib/rateLimit";
 
 export function LoginForm() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const loginMutation = useLogin();
   const {
     register,
@@ -30,7 +31,7 @@ export function LoginForm() {
 
   const onSubmit = handleSubmit((values) => {
     loginMutation.mutate(values, {
-      onSuccess: (user) => navigate(landingRouteFor(user), { replace: true }),
+      onSuccess: (user) => navigate(postSignInRoute(user, searchParams), { replace: true }),
       onError: (error) => {
         const code = isAxiosError(error) ? error.response?.data?.error?.code : undefined;
 

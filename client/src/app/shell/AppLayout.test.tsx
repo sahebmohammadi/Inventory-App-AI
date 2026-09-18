@@ -5,21 +5,9 @@ import { describe, expect, it } from "vitest";
 import { seedMockAccount } from "@/mocks/handlers";
 import { renderAppShell } from "@/test/appShell";
 
-import { DashboardIndexRedirect } from "./dashboardIndex";
-
 const user = userEvent.setup({ pointerEventsCheck: 0 });
 
 describe("AppLayout", () => {
-  it("forwards the bare index route on to /dashboard", async () => {
-    const router = renderAppShell({
-      initialEntry: "/",
-      routes: [DashboardIndexRedirect],
-    });
-
-    await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"));
-    expect(await screen.findByText("Stub dashboard")).toBeInTheDocument();
-  });
-
   it("offers a login link when signed out", async () => {
     renderAppShell();
 
@@ -36,7 +24,7 @@ describe("AppLayout", () => {
     expect(within(menu).getByText("sam@example.com")).toBeInTheDocument();
     expect(within(menu).getByRole("menuitem", { name: /Profile/ })).toHaveAttribute(
       "href",
-      "/profile",
+      "/app/profile",
     );
     expect(within(menu).getByRole("menuitem", { name: /Sign out/ })).toBeInTheDocument();
   });
@@ -90,7 +78,7 @@ describe("AppLayout", () => {
       const drawer = await screen.findByRole("dialog");
       await user.click(within(drawer).getByRole("link", { name: "Products" }));
 
-      await waitFor(() => expect(router.state.location.pathname).toBe("/products"));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/app/products"));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(await screen.findByText("Stub products")).toBeInTheDocument();
     });

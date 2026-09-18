@@ -4,9 +4,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router";
 import { Toaster } from "sonner";
 
-import { router } from "./app/router";
+import { createAppRouter } from "./app/router";
 import { queryClient } from "./lib/queryClient";
 import "./index.css";
+
+const router = createAppRouter(queryClient);
 
 async function enableMocking(): Promise<void> {
   if (import.meta.env.VITE_API_MODE === "live") return;

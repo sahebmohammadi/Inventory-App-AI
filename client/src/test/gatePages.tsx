@@ -17,7 +17,7 @@ export function renderGatePage(
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const routes = options.routes ?? [];
-  const stubs = ["/login", "/verify-email", "/change-password", "/rejected", "/pending", "/dashboard"]
+  const stubs = ["/login", "/verify-email", "/change-password", "/rejected", "/pending", "/app/dashboard"]
     .filter((stubPath) => stubPath !== path && !routes.some((route) => route.path === stubPath))
     .map((stubPath) => ({ path: stubPath, element: <p>Stub {stubPath}</p> }));
   const router = createMemoryRouter([{ path, element }, ...routes, ...stubs], {

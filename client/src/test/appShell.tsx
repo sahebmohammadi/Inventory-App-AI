@@ -22,10 +22,10 @@ export function renderAppShell(
   ];
   const router = createMemoryRouter(
     [
-      { element: <AppLayout />, children },
+      { path: "/app", element: <AppLayout />, children },
       { path: "/login", element: <p>Stub /login</p> },
     ],
-    { initialEntries: [options.initialEntry ?? "/dashboard"] },
+    { initialEntries: [options.initialEntry ?? "/app/dashboard"] },
   );
   render(
     <QueryClientProvider client={queryClient}>

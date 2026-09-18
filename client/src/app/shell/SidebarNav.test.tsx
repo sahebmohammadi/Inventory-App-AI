@@ -99,7 +99,7 @@ describe("SidebarNav", () => {
 
   it("marks only the matching item as the current page", async () => {
     seedMockAccount({ displayName: "Sam Staff", email: "sam@example.com", signedIn: true });
-    renderNav({ initialEntry: "/products" });
+    renderNav({ initialEntry: "/app/products" });
 
     const products = await screen.findByRole("link", { name: "Products" });
     expect(products).toHaveAttribute("aria-current", "page");

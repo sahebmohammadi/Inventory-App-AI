@@ -37,7 +37,7 @@ export async function login(input: LoginInput): Promise<User> {
 }
 
 export async function me(): Promise<User> {
-  const res = await api.get<{ data: User }>(ROUTES.auth.me);
+  const res = await api.get<{ data: User }>(ROUTES.auth.me, { authProbe: true });
   return res.data.data;
 }
 

@@ -1,5 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/auth/hooks";
+import { APP_PATHS } from "@/lib/appPaths";
 
 import { ADMIN_NAV_ITEM_COUNT, NAV_ITEMS } from "./navItems";
 import { SidebarNavLink } from "./SidebarNavLink";
@@ -23,7 +24,7 @@ export function SidebarNav({ pendingUserCount }: { pendingUserCount?: number }) 
           <li key={item.to}>
             <SidebarNavLink
               item={item}
-              badgeCount={item.to === "/users" ? pendingUserCount : undefined}
+              badgeCount={item.to === APP_PATHS.users ? pendingUserCount : undefined}
             />
           </li>
         ))}

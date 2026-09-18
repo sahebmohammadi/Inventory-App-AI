@@ -33,7 +33,7 @@ function renderLoginPage(initialEntry: string) {
   const router = createMemoryRouter(
     [
       { path: "/login", element: <LoginPage /> },
-      { path: "/dashboard", element: <DashboardStub /> },
+      { path: "/app/dashboard", element: <DashboardStub /> },
       { path: "/verify-email", element: <VerifyEmailPage /> },
     ],
     { initialEntries: [initialEntry] },

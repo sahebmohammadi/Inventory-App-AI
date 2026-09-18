@@ -1,16 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LoginInput, RegisterInput } from "@inventory/shared";
 
 import * as authApi from "../api";
 import { meQueryKey } from "./queryKeys";
 
+/** The one definition of "who am I?", shared by `useMe` and the route guards. */
+export const meQueryOptions = queryOptions({
+  queryKey: meQueryKey,
+  queryFn: authApi.me,
+  retry: false,
+});
+
 export function useMe(options: { refetchInterval?: number } = {}) {
-  return useQuery({
-    queryKey: meQueryKey,
-    queryFn: authApi.me,
-    retry: false,
-    refetchInterval: options.refetchInterval,
-  });
+  return useQuery({ ...meQueryOptions, refetchInterval: options.refetchInterval });
 }
 
 export function useRegister() {

@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { APP_PATHS } from "@/lib/appPaths";
 
 import { useLogout, useMe } from "../hooks";
 
@@ -59,7 +60,7 @@ export function AccountMenu() {
         <DropdownMenuLabel className="truncate">{user.email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to="/profile">
+          <Link to={APP_PATHS.profile}>
             <UserIcon aria-hidden="true" />
             Profile
           </Link>

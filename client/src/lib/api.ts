@@ -17,6 +17,11 @@ declare module "axios" {
      * refresh-and-redirect.
      */
     skipAuthRefresh?: boolean;
+    /**
+     * Set on the "who am I?" call: it still refreshes an expired access token, but a failed
+     * refresh means "Guest" — an answer for the route guards, not a reason to reload `/login`.
+     */
+    authProbe?: boolean;
   }
 }
 
@@ -101,7 +106,7 @@ api.interceptors.response.use(
       await refreshPromise;
       return api(config);
     } catch {
-      window.location.assign("/login");
+      if (!config.authProbe) window.location.assign("/login");
       throw error;
     }
   },

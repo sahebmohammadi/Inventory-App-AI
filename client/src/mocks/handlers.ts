@@ -252,6 +252,7 @@ export function seedMockAccount(input: {
   status?: User["status"];
   statusReason?: string;
   mustChangePassword?: boolean;
+  emailVerified?: boolean;
   signedIn?: boolean;
 }): User {
   const email = input.email.trim().toLowerCase();
@@ -261,8 +262,8 @@ export function seedMockAccount(input: {
     _id: String(nextId++),
     displayName: input.displayName,
     email,
-    emailVerified: true,
-    emailVerifiedAt: now,
+    emailVerified: input.emailVerified ?? true,
+    emailVerifiedAt: (input.emailVerified ?? true) ? now : null,
     hasPassword,
     telegramId: input.telegramId,
     telegramUsername: input.telegramUsername,

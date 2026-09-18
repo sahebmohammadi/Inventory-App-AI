@@ -1,4 +1,6 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { createBrowserRouter } from "react-router";
+import type { RouteObject } from "react-router";
 
 import { ChangePasswordPage } from "@/features/auth/pages/ChangePasswordPage";
 import { ForgotPasswordPage } from "@/features/auth/pages/ForgotPasswordPage";
@@ -9,59 +11,127 @@ import { RejectedPage } from "@/features/auth/pages/RejectedPage";
 import { ResetPasswordPage } from "@/features/auth/pages/ResetPasswordPage";
 import { TelegramLinkConfirmPage } from "@/features/auth/pages/TelegramLinkConfirmPage";
 import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage";
-
+import { APP_BASE } from "@/lib/appPaths";
 import { setNavigator } from "@/lib/navigation";
 
+import { FullPageSkeleton } from "./guards/FullPageSkeleton";
+import { NoAccessBoundary } from "./guards/NoAccessBoundary";
+import { createRouteGuards } from "./guards/routeGuards";
 import { AppLayout } from "./shell/AppLayout";
 import { AuthLayout } from "./shell/AuthLayout";
 import { DashboardIndexRedirect } from "./shell/dashboardIndex";
+import { NotFoundPage } from "./shell/NotFoundPage";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
 
-export const router = createBrowserRouter([
-  {
-    element: <AuthLayout />,
-    children: [
-      { path: "login", element: <LoginPage /> },
-      { path: "register", element: <RegisterPage /> },
-      { path: "link-telegram", element: <TelegramLinkConfirmPage /> },
-      { path: "verify-email", element: <VerifyEmailPage /> },
-      { path: "pending", element: <PendingPage /> },
-      { path: "rejected", element: <RejectedPage /> },
-      { path: "change-password", element: <ChangePasswordPage /> },
-      { path: "forgot-password", element: <ForgotPasswordPage /> },
-      { path: "reset-password", element: <ResetPasswordPage /> },
-    ],
-  },
-  {
-    element: <AppLayout />,
-    children: [
-      DashboardIndexRedirect,
-      {
-        path: "dashboard",
-        element: <PlaceholderPage title="Dashboard" note="Arrives with Task 5a." />,
-      },
-      { path: "products", element: <PlaceholderPage title="Products" note="Arrives with Task 4a." /> },
-      {
-        path: "categories",
-        element: <PlaceholderPage title="Categories" note="Arrives with Task 2." />,
-      },
-      {
-        path: "suppliers",
-        element: <PlaceholderPage title="Suppliers" note="Arrives with Task 2." />,
-      },
-      {
-        path: "movements",
-        element: <PlaceholderPage title="Stock Movements" note="Arrives with Task 4c." />,
-      },
-      { path: "archived", element: <PlaceholderPage title="Archived" note="Arrives with Task 4d." /> },
-      { path: "users", element: <PlaceholderPage title="Users" note="Arrives with Task 3." /> },
-      { path: "settings", element: <PlaceholderPage title="Settings" note="Arrives with Task 5b." /> },
-      { path: "profile", element: <PlaceholderPage title="Profile" note="Arrives with Task 1d." /> },
-      { path: "*", element: <PlaceholderPage title="Page not found" note="Check the address." /> },
-    ],
-  },
-]);
+/**
+ * The whole route tree, grouped by who may see each page. Built from a `QueryClient` so the
+ * guards share the app's session cache — and tests can hand in their own.
+ */
+export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
+  const { requireGuest, requireSignedIn, requireNoGate, requireRole } =
+    createRouteGuards(queryClient);
 
-setNavigator((path) => {
-  if (router.state.location.pathname !== path) void router.navigate(path, { replace: true });
-});
+  return [
+    {
+      element: <AuthLayout />,
+      children: [
+        {
+          // Guest-only: a signed-in person is sent on to where they belong.
+          middleware: [requireGuest],
+          HydrateFallback: FullPageSkeleton,
+          children: [
+            { path: "login", element: <LoginPage /> },
+            { path: "register", element: <RegisterPage /> },
+            { path: "forgot-password", element: <ForgotPasswordPage /> },
+          ],
+        },
+        {
+          // Gate screens: need a session; each page moves the person on once its Gate clears.
+          middleware: [requireSignedIn],
+          HydrateFallback: FullPageSkeleton,
+          children: [
+            { path: "verify-email", element: <VerifyEmailPage /> },
+            { path: "change-password", element: <ChangePasswordPage /> },
+            { path: "pending", element: <PendingPage /> },
+            { path: "rejected", element: <RejectedPage /> },
+          ],
+        },
+        // Emailed-link pages: the token in the link is the proof, signed in or not.
+        { path: "reset-password", element: <ResetPasswordPage /> },
+        { path: "link-telegram", element: <TelegramLinkConfirmPage /> },
+      ],
+    },
+    DashboardIndexRedirect,
+    {
+      path: APP_BASE,
+      element: <AppLayout />,
+      middleware: [requireSignedIn, requireNoGate],
+      HydrateFallback: FullPageSkeleton,
+      children: [
+        DashboardIndexRedirect,
+        {
+          path: "dashboard",
+          element: <PlaceholderPage title="Dashboard" note="Arrives with Task 5a." />,
+        },
+        {
+          path: "products",
+          element: <PlaceholderPage title="Products" note="Arrives with Task 4a." />,
+        },
+        {
+          path: "categories",
+          element: <PlaceholderPage title="Categories" note="Arrives with Task 2." />,
+        },
+        {
+          path: "suppliers",
+          element: <PlaceholderPage title="Suppliers" note="Arrives with Task 2." />,
+        },
+        {
+          path: "movements",
+          element: <PlaceholderPage title="Stock Movements" note="Arrives with Task 4c." />,
+        },
+        {
+          path: "archived",
+          element: <PlaceholderPage title="Archived" note="Arrives with Task 4d." />,
+        },
+        {
+          loader: requireRole("ADMIN"),
+          ErrorBoundary: NoAccessBoundary,
+          children: [
+            {
+              path: "users",
+              element: <PlaceholderPage title="Users" note="Arrives with Task 3." />,
+            },
+            {
+              path: "settings",
+              element: <PlaceholderPage title="Settings" note="Arrives with Task 5b." />,
+            },
+          ],
+        },
+        {
+          path: "profile",
+          element: <PlaceholderPage title="Profile" note="Arrives with Task 1d." />,
+        },
+        { path: "*", element: <NotFoundPage /> },
+      ],
+    },
+    {
+      // Unknown addresses outside /app get the same guards and the signed-in 404.
+      element: <AppLayout />,
+      middleware: [requireSignedIn, requireNoGate],
+      HydrateFallback: FullPageSkeleton,
+      children: [{ path: "*", element: <NotFoundPage /> }],
+    },
+  ];
+}
+
+/**
+ * The app's browser router. A function rather than a module-level constant so importing this
+ * file (as the route tests do) never creates a router or rewires `navigateTo`.
+ */
+export function createAppRouter(queryClient: QueryClient) {
+  const router = createBrowserRouter(createAppRoutes(queryClient));
+  setNavigator((path) => {
+    if (router.state.location.pathname !== path) void router.navigate(path, { replace: true });
+  });
+  return router;
+}

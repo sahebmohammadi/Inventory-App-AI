@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import { Button } from "@/components/ui/button";
 
 import { useStartTelegramSession, useTelegramSessionStatus } from "../hooks";
-import { landingRouteFor } from "../lib/landingRoute";
+import { postSignInRoute } from "../lib/landingRoute";
 import { formatCountdown, isExpired, useCountdown } from "../lib/countdown";
 import { rateLimitMessage } from "../lib/rateLimit";
 import { TelegramCheckInboxPanel } from "./TelegramCheckInboxPanel";
@@ -15,6 +15,7 @@ import { TelegramProfileForm } from "./TelegramProfileForm";
 /** Telegram tab of the login page (auth PRD §4, §11) — start → poll → code entry → signed in. */
 export function TelegramSignIn() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [sessionId, setSessionId] = useState<string>();
   const [deepLink, setDeepLink] = useState<string>();
   const [awaitingEmailConfirm, setAwaitingEmailConfirm] = useState<{ devMailUrl?: string }>();
@@ -82,7 +83,7 @@ export function TelegramSignIn() {
       <TelegramProfileForm
         sessionId={sessionId}
         prefillDisplayName={statusQuery.data?.prefill?.displayName ?? ""}
-        onSignedIn={(user) => navigate(landingRouteFor(user), { replace: true })}
+        onSignedIn={(user) => navigate(postSignInRoute(user, searchParams), { replace: true })}
         onAwaitingEmailConfirm={(devMailUrl) => setAwaitingEmailConfirm({ devMailUrl })}
         onStartOver={startOver}
       />
@@ -107,7 +108,7 @@ export function TelegramSignIn() {
         expiresAt={statusQuery.data!.expiresAt}
         resendsLeft={statusQuery.data?.resendsLeft ?? 0}
         resendAvailableAt={statusQuery.data?.resendAvailableAt ?? null}
-        onConsumed={(user) => navigate(landingRouteFor(user), { replace: true })}
+        onConsumed={(user) => navigate(postSignInRoute(user, searchParams), { replace: true })}
         onRefetchStatus={() => void statusQuery.refetch()}
         onStartOver={startOver}
       />

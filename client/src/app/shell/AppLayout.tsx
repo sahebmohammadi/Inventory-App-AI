@@ -1,19 +1,20 @@
 import { Link, Outlet } from "react-router";
 
-import { DASHBOARD_PATH } from "./dashboardIndex";
+import { APP_PATHS } from "@/lib/appPaths";
+
 import { SidebarNav } from "./SidebarNav";
 import { Topbar } from "./Topbar";
 
 /**
  * The signed-in shell: a sidebar that collapses into the topbar's drawer below `md`.
- * Route guarding is deliberately not done here — it lands with its own task.
+ * Who may reach it is decided by the route guards in `app/router.tsx`, not here.
  */
 export function AppLayout() {
   return (
     <div className="flex min-h-svh w-full bg-background">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
         <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
-          <Link to={DASHBOARD_PATH} className="font-semibold outline-none focus-visible:underline">
+          <Link to={APP_PATHS.dashboard} className="font-semibold outline-none focus-visible:underline">
             Inventory Manager
           </Link>
         </div>
