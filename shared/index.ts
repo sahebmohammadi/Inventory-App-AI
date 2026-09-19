@@ -2,6 +2,7 @@ export * from "./errors";
 export * from "./envelope";
 export * from "./routes";
 export * from "./types";
+export * from "./permissions";
 
 export * as authSchemas from "./schemas/auth";
 export * as userSchemas from "./schemas/users";

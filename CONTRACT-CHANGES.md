@@ -212,3 +212,79 @@ them (rate limiter, email delivery pipeline) can go ahead.
 **Applied**: 2026-09-16 (issue #9) — added to `shared/schemas/auth.ts` and `shared/types.ts`,
 and the `shared/routes.ts` doc comment reworded, exactly as proposed. Shared, server and
 client all typecheck.
+
+---
+
+## 2026-09-19 — Admin user management gaps (Task 3)
+
+**Problem**: `shared/schemas/users.ts` and `shared/errors.ts` can't fully express the `/users` surface from sub-PRD 02 §4:
+
+1. **`verified` filter is inverted for `"false"`.** `userQuerySchema.verified` is `z.coerce.boolean().optional()`. Query strings are strings, and `Boolean("false") === true`, so `GET /users?verified=false` returns *verified* Accounts.
+2. **No response schemas.** `GET /users` and `POST /users/:id/password/temp` return shapes that nothing in `/shared` describes. The client would have to redeclare them.
+3. **No dedicated error codes for self-protection.** "Admin can't reject/demote themselves" and "the last active admin can't be demoted or rejected" both come back as a generic `FORBIDDEN`. The `/users` UI can't tell them apart from a missing role.
+
+**Proposed change** — in `shared/schemas/users.ts`:
+
+```ts
+import { userEntitySchema } from "./auth";
+
+export const userQuerySchema = z.object({
+  status: accountStatusSchema.optional(),
+  role: roleSchema.optional(),
+  verified: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
+  search: z.string().optional(),
+});
+
+/** GET /users — unpaginated; PENDING first, then newest first. */
+export const userListResponseSchema = z.object({
+  users: z.array(userEntitySchema),
+});
+
+/** POST /users/:id/password/temp — the only time the plaintext is ever returned. */
+export const tempPasswordResponseSchema = z.object({
+  temporaryPassword: z.string(),
+});
+```
+
+In `shared/types.ts` (with the other `users` types):
+
+```ts
+export type UserListResponse = z.infer<typeof users.userListResponseSchema>;
+export type TempPasswordResponse = z.infer<typeof users.tempPasswordResponseSchema>;
+```
+
+In `shared/errors.ts`:
+
+```ts
+  SELF_ACTION: 403,   // an admin rejecting or demoting their own Account
+  LAST_ADMIN: 409,    // the change would leave no active admin
+```
+
+`LAST_ADMIN` is a 409 because it's a conflict with current state, not a permission. It clears as soon as another admin exists. Neither code joins `GATE_ERROR_CODES`.
+
+Everything else the routes return already has a schema: PATCH, verify-manually and unlink Telegram return `userEntitySchema`, and admin resend returns `emailVerifyResendResponseSchema`. Verify-manually takes no body, because its typed confirmation is UI-only.
+
+**In the meantime**:
+- The server returns `{ users }` and `{ temporaryPassword }` exactly as proposed. The temp-password type is declared locally in `server/src/services/users/userAdminCredentials.service.ts`, marked as pending this entry.
+- Self-action and last-admin refusals throw `FORBIDDEN` (`server/src/services/users/userStatus.service.ts`).
+- `?verified=false` stays wrong. Its test in `server/tests/users.routes.test.ts` is `it.skip`'d.
+- The client `/users` page waits for this to be applied.
+
+---
+
+## 2026-09-19 — Role → permission map (RBAC)
+
+**Problem**: The contract defines `Role` but not what each Role may do. The permissions matrix (PRD §4 / sub-PRD 02 §2) existed only as prose. So the server hardcoded `requireRole("ADMIN")` per route, and the client would have to repeat the same decisions to show or hide actions. Those are two copies that can drift, and adding a Role would mean editing every route.
+
+**Change**: new file `shared/permissions.ts`, re-exported from `shared/index.ts`:
+
+- `PERMISSIONS`: one Permission per matrix row, in PRD order: `inventory:view`, `products:edit`, `movements:record`, `products:archive`, `catalog:edit`, `catalog:delete`, `users:manage`, `users:credentials`, `settings:edit`, `stock:reconcile`, `account:self`. The PRD's "Edit settings · run reconcile" row is split into two Permissions.
+- `type Permission`
+- `ROLE_PERMISSIONS`: ADMIN gets everything. STAFF gets `inventory:view`, `products:edit`, `movements:record`, `catalog:edit`, `account:self`.
+- `can(role, permission)`
+
+This is purely additive. No existing schema, type, route or error code changes. Shared, server and client all typecheck.
+
+Rules that depend on the target record, not the caller's Role, are deliberately not Permissions. These are self-protection, last active admin, the approval gate and no negative stock. They stay in server services.
+
+**Applied**: 2026-09-19, at the user's explicit request in the Task 3 session. The server now guards with `authorized(permission)` (`server/src/middleware/guards.ts`). `requireRole` / `adminOnly` are removed. `server/tests/permissions.test.ts` pins the map to the PRD matrix row by row.

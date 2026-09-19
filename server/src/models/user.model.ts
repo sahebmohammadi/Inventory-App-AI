@@ -11,6 +11,8 @@ export interface UserAttrs {
   email: string;
   emailVerified: boolean;
   emailVerifiedAt: Date | null;
+  /** The admin who verified the email by hand (the pre-Brevo escape hatch); null otherwise. */
+  emailVerifiedManuallyBy: Types.ObjectId | null;
   passwordHash?: string;
   telegramId?: number;
   telegramUsername?: string;
@@ -42,6 +44,7 @@ const userSchema = new Schema<UserAttrs>(
     },
     emailVerified: { type: Boolean, required: true, default: false },
     emailVerifiedAt: { type: Date, default: null },
+    emailVerifiedManuallyBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     passwordHash: { type: String },
     telegramId: { type: Number, unique: true, sparse: true },
     telegramUsername: { type: String },
@@ -73,5 +76,8 @@ userSchema.pre("validate", function () {
     throw new AppError("LAST_CREDENTIAL", "A user must have at least one sign-in credential");
   }
 });
+
+// Backs the /users status filter and the newest-first order within it.
+userSchema.index({ status: 1, createdAt: -1 });
 
 export const User = model<UserAttrs>("User", userSchema);

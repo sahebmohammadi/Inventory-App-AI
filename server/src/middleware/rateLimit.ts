@@ -25,17 +25,33 @@ export function rateLimitByIp({ name, limit, windowMs }: RateLimit) {
   };
 }
 
+interface AccountRateLimit extends RateLimit {
+  /**
+   * Which Account the counter belongs to. Defaults to the signed-in one; admin routes that act
+   * on someone else pass the target, so they share that Account's counter.
+   */
+  accountId?: (req: Request) => string | undefined;
+}
+
+const signedInAccountId = (req: Request): string | undefined => req.user?.sub;
+
 /**
  * Per-Account abuse limit (PRD §3.10). Mount after `requireAuth`; routes that share `name` share
  * one counter per Account.
  */
-export function rateLimitByAccount({ name, limit, windowMs }: RateLimit) {
+export function rateLimitByAccount({
+  name,
+  limit,
+  windowMs,
+  accountId = signedInAccountId,
+}: AccountRateLimit) {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
-      if (!req.user) {
+      const id = accountId(req);
+      if (!id) {
         throw new AppError("UNAUTHORIZED", "Authentication required");
       }
-      await consumeRateLimit(`${name}:account:${req.user.sub}`, limit, windowMs);
+      await consumeRateLimit(`${name}:account:${id}`, limit, windowMs);
       next();
     } catch (err) {
       next(err);

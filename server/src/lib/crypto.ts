@@ -29,3 +29,18 @@ export function secretsMatch(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return timingSafeEqual(bufA, bufB);
 }
+
+// No look-alike characters (0/O, 1/l/I), since an admin reads this out to someone.
+const TEMPORARY_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+const TEMPORARY_PASSWORD_LENGTH = 16;
+
+/** A random password from a CSPRNG with at least one letter and one digit (PRD §3.3 policy). */
+export function randomTemporaryPassword(): string {
+  for (;;) {
+    let password = "";
+    for (let i = 0; i < TEMPORARY_PASSWORD_LENGTH; i += 1) {
+      password += TEMPORARY_PASSWORD_ALPHABET[randomInt(0, TEMPORARY_PASSWORD_ALPHABET.length)];
+    }
+    if (/[A-Za-z]/.test(password) && /[0-9]/.test(password)) return password;
+  }
+}

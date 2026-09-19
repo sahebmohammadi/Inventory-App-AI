@@ -9,11 +9,12 @@ A product inventory manager. Two sign-in paths (email + password, Telegram OTP),
 `docs/PRD.md` is the full specification, broken into task-sized sub-PRDs under `docs/prds/` (see `docs/prds/00-overview.md` for the index). Those sub-PRDs are further broken into full-stack, session-sized tasks in `tasks/TASKS.md` — that file is the actual work queue; work through it top to bottom. When this file and the PRD disagree, **the PRD wins** — but tell me about the conflict rather than silently picking one.
 
 ```
-/shared      contract: zod schemas, inferred types, error codes, route constants
+/shared      contract: zod schemas, inferred types, error codes, route constants, permission map
 /server      Express + MongoDB API
 /client      React SPA
 /docs/PRD.md specification
 /docs/prds   specification, decomposed by domain
+/docs/adr    architecture decision records
 /tasks       TASKS.md — the full-stack task queue, checked off as work lands
 ```
 
@@ -44,6 +45,7 @@ Never edit `/docs/**` or this file without being asked. If a task seems to requi
 3. **Both auth paths converge on one `issueSession(user, req)`.** Never write cookie-setting or token-signing logic twice.
 4. **Never log a plaintext password, OTP, nonce, or token** — not at debug level, not in an error handler. Redact them in any request logger.
 5. **zod schemas from `/shared` are the only validation.** Never hand-roll a parallel check that can drift from them.
+6. **Access is decided by the permission map in `/shared/permissions.ts`.** Never check a role directly, on the server or the client. Server routes use `authenticated` or `authorized(permission)` from `server/src/middleware/guards.ts`. Only the auth routes for getting out of a Gate use bare `requireAuth`. Guards read the Account from the database, not from the token's claims (`docs/adr/0001`). Rules about a specific record (self-protection, last active admin, the approval gate) belong in services, not in the map.
 
 ## Conventions
 

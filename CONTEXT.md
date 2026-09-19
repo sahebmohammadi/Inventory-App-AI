@@ -47,3 +47,29 @@ _Avoid_: Blocked, locked, unauthorized
 **Gate screen**:
 The page that explains one Gate and offers its way out. An Account with more than one Gate sees the screen for the first one in this order: unverified email, forced password change, rejected, pending.
 _Avoid_: Error page, blocked page
+
+## Roles and approval
+
+**Role**:
+What an Account may do once it's let in: Admin or Staff. A Role is a bundle of Permissions. A Rejected Account keeps its Role; it just can't use it.
+_Avoid_: Permission level, user type
+
+**Permission**:
+One named thing a Role allows, like archiving a product or managing users. Roles grant Permissions, and screens and requests check Permissions, never the Role directly. Whether a Permission applies to a particular record (e.g. an admin rejecting themselves) is a separate rule, not a Permission.
+_Avoid_: Right, privilege, access level
+
+**Approval**:
+An admin letting a pending Account into the app. Only an Account that has passed Email verification can be approved.
+_Avoid_: Activation, acceptance
+
+**Rejection**:
+An admin shutting an Account out of the app, either refusing an applicant or revoking an active person. It ends every Device session the Account holds and records who did it, when and why. It can be undone.
+_Avoid_: Ban, deletion, deactivation
+
+**Reinstatement**:
+Undoing a Rejection. The Account comes back with the Role it had before.
+_Avoid_: Re-approval, restore
+
+**Last active admin**:
+The one remaining Account that is both Admin and active. It can't be demoted or rejected, so the app never ends up with nobody able to approve anyone.
+_Avoid_: Owner, super admin
