@@ -48,11 +48,15 @@ export type UserPatchInput = z.infer<typeof users.userPatchSchema>;
 
 export type CategoryCreateInput = z.infer<typeof categories.categoryCreateSchema>;
 export type CategoryUpdateInput = z.infer<typeof categories.categoryUpdateSchema>;
+export type CategoryQuery = z.infer<typeof categories.categoryQuerySchema>;
 export type Category = z.infer<typeof categories.categoryEntitySchema>;
+export type CategoryListItem = z.infer<typeof categories.categoryListItemSchema>;
 
 export type SupplierCreateInput = z.infer<typeof suppliers.supplierCreateSchema>;
 export type SupplierUpdateInput = z.infer<typeof suppliers.supplierUpdateSchema>;
+export type SupplierQuery = z.infer<typeof suppliers.supplierQuerySchema>;
 export type Supplier = z.infer<typeof suppliers.supplierEntitySchema>;
+export type SupplierListItem = z.infer<typeof suppliers.supplierListItemSchema>;
 
 export type Unit = z.infer<typeof products.unitSchema>;
 export type StockStatus = z.infer<typeof products.stockStatusSchema>;

@@ -11,6 +11,8 @@ import { RejectedPage } from "@/features/auth/pages/RejectedPage";
 import { ResetPasswordPage } from "@/features/auth/pages/ResetPasswordPage";
 import { TelegramLinkConfirmPage } from "@/features/auth/pages/TelegramLinkConfirmPage";
 import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage";
+import { CategoriesPage } from "@/features/catalog/pages/CategoriesPage";
+import { SuppliersPage } from "@/features/catalog/pages/SuppliersPage";
 import { ProfilePage } from "@/features/profile/pages/ProfilePage";
 import { APP_BASE } from "@/lib/appPaths";
 import { setNavigator } from "@/lib/navigation";
@@ -80,11 +82,11 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
         },
         {
           path: "categories",
-          element: <PlaceholderPage title="Categories" note="Arrives with Task 2." />,
+          element: <CategoriesPage />,
         },
         {
           path: "suppliers",
-          element: <PlaceholderPage title="Suppliers" note="Arrives with Task 2." />,
+          element: <SuppliersPage />,
         },
         {
           path: "movements",

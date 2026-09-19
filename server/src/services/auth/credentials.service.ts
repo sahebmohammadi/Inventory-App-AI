@@ -2,6 +2,7 @@ import type { CredentialMethod, User as UserEntity } from "@inventory/shared";
 import type { Types } from "mongoose";
 
 import { AppError } from "../../lib/AppError.js";
+import { isDuplicateKeyError } from "../../lib/mongoErrors.js";
 import { hashPassword } from "../../lib/password.js";
 import { User, type UserDoc } from "../../models/user.model.js";
 import { toUserEntity } from "./user.mapper.js";
@@ -69,11 +70,6 @@ export async function removeCredential(
   const account = await loadAccount(userId);
   if (!rule.isHeld(account)) return toUserEntity(account);
   throw new AppError("LAST_CREDENTIAL", rule.lastMessage);
-}
-
-
-function isDuplicateKeyError(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === 11000;
 }
 
 /**

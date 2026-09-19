@@ -77,3 +77,17 @@ _Avoid_: Re-approval, restore
 **Last active admin**:
 The one remaining Account that is both Admin and active. It can't be demoted or rejected, so the app never ends up with nobody able to approve anyone.
 _Avoid_: Owner, super admin
+
+## Catalog
+
+**Category**:
+The one group a product is filed under. Its title is unique, ignoring case and extra spaces.
+_Avoid_: Type, group, tag
+
+**Supplier**:
+Who a product is bought from, with optional contact details. A product has at most one Supplier; one with none is **Unassigned**. Suppliers belong to products, not to individual movements.
+_Avoid_: Vendor, distributor
+
+**In use**:
+A Category or Supplier that any product refers to, archived products included. It can't be deleted until those products move elsewhere.
+_Avoid_: Linked, referenced, has products

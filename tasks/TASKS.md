@@ -81,7 +81,7 @@ Sub-PRD: `01`. Nothing else is reachable without this.
 
 Sub-PRD: `03`. Simplest domain; unblocks products.
 
-- [ ] **Task 2 — Categories & Suppliers**
+- [x] **Task 2 — Categories & Suppliers**
   - Server: `Category`/`Supplier` models (case-insensitive uniqueness), CRUD routes,
     in-use delete guard.
   - Client: `/categories`, `/suppliers` card grids, shared inline-create dialog (reused

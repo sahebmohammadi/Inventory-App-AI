@@ -1,9 +1,18 @@
 import mongoose from "mongoose";
 
 import { connectDb } from "../config/db.js";
+import { catalogKey } from "../lib/catalogKey.js";
 import { hashPassword } from "../lib/password.js";
+import { Category } from "../models/category.model.js";
+import { Supplier } from "../models/supplier.model.js";
 import { User } from "../models/user.model.js";
-import { SEED_PASSWORD, SEED_USERS, type SeedUserDef } from "./data.js";
+import {
+  SEED_CATEGORIES,
+  SEED_PASSWORD,
+  SEED_SUPPLIERS,
+  SEED_USERS,
+  type SeedUserDef,
+} from "./data.js";
 
 async function insertSeedUser(
   def: SeedUserDef,
@@ -25,6 +34,34 @@ async function insertSeedUser(
     statusChangedBy: def.status === "REJECTED" ? statusChangedBy : null,
     lastLoginAt: null,
   }).save();
+}
+
+/**
+ * Upserted by uniqueness key rather than deleted and reinserted, so ids stay stable across
+ * re-seeds and products created by hand in development keep their references. The key is set
+ * here because `pre("validate")` doesn't run on `findOneAndUpdate`.
+ */
+async function seedCatalog(): Promise<void> {
+  await Promise.all([Category.init(), Supplier.init()]);
+
+  for (const category of SEED_CATEGORIES) {
+    const titleKey = catalogKey(category.title);
+    await Category.findOneAndUpdate(
+      { titleKey },
+      { $set: { ...category, titleKey } },
+      { upsert: true, runValidators: true },
+    );
+  }
+  for (const supplier of SEED_SUPPLIERS) {
+    const nameKey = catalogKey(supplier.name);
+    await Supplier.findOneAndUpdate(
+      { nameKey },
+      { $set: { ...supplier, nameKey } },
+      { upsert: true, runValidators: true },
+    );
+  }
+
+  console.log(`Seeded ${SEED_CATEGORIES.length} categories and ${SEED_SUPPLIERS.length} suppliers.`);
 }
 
 async function run(): Promise<void> {
@@ -50,6 +87,8 @@ async function run(): Promise<void> {
   for (const def of SEED_USERS) {
     console.log(`  ${def.email} — ${def.role}/${def.status}, verified=${def.emailVerified}`);
   }
+
+  await seedCatalog();
 
   await mongoose.disconnect();
 }

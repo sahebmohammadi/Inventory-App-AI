@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
+import { resetMockCatalog } from "@/mocks/catalogHandlers";
 import { resetMockState } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 
@@ -33,5 +34,6 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetMockState();
+  resetMockCatalog();
 });
 afterAll(() => server.close());

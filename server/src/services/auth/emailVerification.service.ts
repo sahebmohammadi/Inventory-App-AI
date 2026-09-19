@@ -6,6 +6,7 @@ import type {
 
 import { AppError } from "../../lib/AppError.js";
 import { buildAppLink } from "../../lib/appLink.js";
+import { isDuplicateKeyError } from "../../lib/mongoErrors.js";
 import { User, type UserDoc } from "../../models/user.model.js";
 import { devMailUrlFor } from "../email/devMailUrl.js";
 import { dispatchEmail } from "../email/emailDispatch.js";
@@ -103,10 +104,6 @@ export async function resendEmailVerification(userId: string): Promise<EmailVeri
     return {};
   }
   return withDevMailUrl({}, await sendEmailVerification(account));
-}
-
-function isDuplicateKeyError(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === 11000;
 }
 
 /**

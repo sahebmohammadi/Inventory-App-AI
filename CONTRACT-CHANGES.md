@@ -348,3 +348,29 @@ This change is purely additive.
 **In the meantime**: nothing is built against it; Task 1d waits for approval.
 
 **Applied**: 2026-09-19, approved by the user in the Task 1d session.
+
+---
+
+## 2026-09-19 — Catalog list query, clearable fields, product counts (Task 2)
+
+**Problem**: three gaps in `shared/schemas/categories.ts` and `shared/schemas/suppliers.ts`:
+
+1. The update schemas were `.partial()` of fields that are all `.optional()`, so a PATCH could
+   never clear an optional field: absent means "unchanged", `""` fails the `email`/`telegram`
+   rules, and `null` was rejected. Once a supplier had an email, nothing could remove it.
+2. No query schema for `GET /categories` / `GET /suppliers`, though PRD §7.10 asks for search.
+3. Nothing lets the card grids show how many products use each record.
+
+**Change** (agreed in the Task 2 grilling session; applied with plan approval):
+
+- `categoryUpdateSchema` / `supplierUpdateSchema` are written out explicitly. `title`/`name` stay
+  non-nullable; every optional field is `.nullable().optional()` — `null` clears it and the
+  record stores it as absent, so the entity schemas are unchanged. Create schemas unchanged.
+- `categoryQuerySchema` / `supplierQuerySchema` = `paginationQuerySchema.extend({ limit
+  default 12, search (trim, ≤ 100), sort: "title" | "createdAt" (suppliers: "name" |
+  "createdAt") default "createdAt", order default "desc" })`. Responses carry `PageMeta`.
+- `categoryListItemSchema` / `supplierListItemSchema` = entity + `productCount` (int ≥ 0).
+  List responses only; the count includes archived products, matching the in-use delete guard.
+- `shared/types.ts`: `CategoryQuery`, `CategoryListItem`, `SupplierQuery`, `SupplierListItem`.
+
+**Applied**: 2026-09-19, approved by the user in the Task 2 session.

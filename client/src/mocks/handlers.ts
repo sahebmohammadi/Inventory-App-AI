@@ -32,6 +32,11 @@ interface StoredUser {
 }
 
 let currentUser: User | null = null;
+
+/** The signed-in mock Account, for handlers kept in their own files. */
+export function mockCurrentUser(): User | null {
+  return currentUser;
+}
 let nextId = 1;
 const usersByEmail = new Map<string, StoredUser>();
 
@@ -200,7 +205,7 @@ function buildTelegramUser(): User {
   };
 }
 
-function errorBody(code: ErrorCode, message: string, details?: Record<string, unknown>) {
+export function errorBody(code: ErrorCode, message: string, details?: Record<string, unknown>) {
   return { error: { code, message, ...(details ? { details } : {}) } };
 }
 

@@ -1,12 +1,9 @@
 import type { PipelineStage } from "mongoose";
 import type { User as UserEntity, UserQuery } from "@inventory/shared";
 
+import { escapeRegex } from "../../lib/escapeRegex.js";
 import { User, type UserAttrs } from "../../models/user.model.js";
 import { toUserEntity } from "../auth/user.mapper.js";
-
-function escapeRegex(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 function buildMatch({ status, role, verified, search }: UserQuery): PipelineStage.Match["$match"] {
   const match: PipelineStage.Match["$match"] = {};
