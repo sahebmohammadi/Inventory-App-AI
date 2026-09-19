@@ -190,3 +190,22 @@ export const emailVerifyResponseSchema = z.object({
 export const passwordResetCheckResponseSchema = z.object({
   valid: z.literal(true),
 });
+
+/**
+ * One Device session = one refresh-token family (one sign-in; survives rotation).
+ * `signedInAt` is the family's first token; `lastActiveAt`, `userAgent` and `ip` come from its
+ * latest. `current` marks the family the caller's own access token belongs to.
+ */
+export const deviceSessionSchema = z.object({
+  id: z.string(),
+  signedInAt: z.string().datetime(),
+  lastActiveAt: z.string().datetime(),
+  userAgent: z.string().optional(),
+  ip: z.string().optional(),
+  current: z.boolean(),
+});
+
+/** GET /auth/sessions — revoked and expired families are omitted; newest activity first. */
+export const deviceSessionListResponseSchema = z.object({
+  sessions: z.array(deviceSessionSchema),
+});

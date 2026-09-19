@@ -1,7 +1,7 @@
 import type { TelegramLinkConfirmResponse } from "@inventory/shared";
 
 import { AppError } from "../../lib/AppError.js";
-import { User } from "../../models/user.model.js";
+import { attachTelegram } from "./credentials.service.js";
 import { findUsableVerificationToken } from "./verificationToken.service.js";
 
 /**
@@ -20,25 +20,9 @@ export async function confirmTelegramLink(token: string): Promise<TelegramLinkCo
   const telegramUsername =
     typeof payload.telegramUsername === "string" ? payload.telegramUsername : undefined;
 
-  const account = await User.findById(record.user);
-  if (!account) {
-    throw new AppError("TOKEN_INVALID", "This confirmation link is invalid");
-  }
-
-  // Re-check at confirm time: either side may have gained a Linked Telegram since the email
+  // Re-checked at confirm time: either side may have gained a Linked Telegram since the email
   // was sent. Either case is refused, and nothing changes.
-  if (account.telegramId != null) {
-    throw new AppError("TELEGRAM_ALREADY_LINKED", "This account already has a Linked Telegram");
-  }
-
-  const takenByAnother = await User.findOne({ telegramId, _id: { $ne: account._id } });
-  if (takenByAnother) {
-    throw new AppError("TELEGRAM_ALREADY_LINKED", "This Telegram account is already linked elsewhere");
-  }
-
-  account.telegramId = telegramId;
-  account.telegramUsername = telegramUsername;
-  await account.save();
+  await attachTelegram(record.user, telegramId, telegramUsername);
 
   record.usedAt = new Date();
   await record.save();

@@ -3,7 +3,7 @@ import type { ZodType } from "zod";
 
 import { AppError } from "../lib/AppError.js";
 
-type ValidationSource = "body" | "query";
+type ValidationSource = "body" | "query" | "params";
 
 /**
  * The only place request input is checked against a schema — always one imported from
@@ -12,7 +12,7 @@ type ValidationSource = "body" | "query";
  */
 export function validate<T>(schema: ZodType<T>, source: ValidationSource = "body") {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    const target = source === "body" ? req.body : req.query;
+    const target = req[source];
     const result = schema.safeParse(target);
 
     if (!result.success) {
@@ -22,6 +22,8 @@ export function validate<T>(schema: ZodType<T>, source: ValidationSource = "body
 
     if (source === "body") {
       req.body = result.data;
+    } else if (source === "params") {
+      req.params = result.data as Request["params"];
     } else {
       // Express 5 exposes `req.query` as a getter, so it's redefined rather than assigned.
       Object.defineProperty(req, "query", {

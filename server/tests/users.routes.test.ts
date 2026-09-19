@@ -346,6 +346,20 @@ describe("unlink Telegram", () => {
     expect(res.body.data.telegramId).toBeUndefined();
     expect((await reload(both)).telegramUsername).toBeUndefined();
   });
+
+  it("never leaves an Account with no Credential when the owner removes the password at the same moment", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const both = await createAccount({ telegramId: 1001 });
+
+    const results = await Promise.all([
+      withSession(request(app).delete(`/api/users/${both.id}/credentials/telegram`), sessionFor(admin)),
+      withSession(request(app).delete("/api/auth/credentials/password"), sessionFor(both)),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const fresh = await reload(both);
+    expect(Boolean(fresh.passwordHash) || fresh.telegramId != null).toBe(true);
+  });
 });
 
 describe("admin resend verification", () => {

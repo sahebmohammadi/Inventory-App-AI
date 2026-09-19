@@ -72,6 +72,12 @@ export function TelegramOtpForm({
             return;
           }
 
+          if (errBody?.code === "TELEGRAM_ALREADY_LINKED") {
+            // Only a link attempt from /profile can get this: the Telegram account is taken.
+            setCodeError("This Telegram account is already linked to another account.");
+            return;
+          }
+
           if (errBody?.code === "OTP_EXPIRED") {
             setCodeError(
               resendsLeft > 0

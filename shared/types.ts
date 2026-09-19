@@ -40,6 +40,8 @@ export type EmailVerifyResendResponse = z.infer<typeof auth.emailVerifyResendRes
 export type PatchEmailResponse = z.infer<typeof auth.patchEmailResponseSchema>;
 export type EmailVerifyResponse = z.infer<typeof auth.emailVerifyResponseSchema>;
 export type PasswordResetCheckResponse = z.infer<typeof auth.passwordResetCheckResponseSchema>;
+export type DeviceSession = z.infer<typeof auth.deviceSessionSchema>;
+export type DeviceSessionListResponse = z.infer<typeof auth.deviceSessionListResponseSchema>;
 
 export type UserQuery = z.infer<typeof users.userQuerySchema>;
 export type UserPatchInput = z.infer<typeof users.userPatchSchema>;

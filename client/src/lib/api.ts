@@ -54,7 +54,9 @@ type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 // refreshing would fail for a signed-out user and hard-redirect away mid sign-in.
 const REFRESHABLE_401_CODES = new Set(["UNAUTHORIZED", "TOKEN_EXPIRED", "TOKEN_INVALID"]);
 
-function errorCodeOf(error: AxiosError): unknown {
+/** The contract error code a failed request came back with, if it carried one. */
+export function errorCodeOf(error: unknown): unknown {
+  if (!axios.isAxiosError(error)) return undefined;
   const body: unknown = error.response?.data;
   if (typeof body !== "object" || body === null || !("error" in body)) return undefined;
   const errorBody: unknown = body.error;

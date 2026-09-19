@@ -8,12 +8,16 @@ import { AppError } from "../lib/AppError.js";
  * session yet) or refresh (already protected by the refresh cookie's SameSite=Strict).
  */
 export function requireCsrf(req: Request, _res: Response, next: NextFunction): void {
-  const header = req.get("x-csrf-token");
-  const cookie = req.cookies?.csrf_token as string | undefined;
-
-  if (!header || !cookie || header !== cookie) {
+  if (!csrfMatches(req)) {
     next(new AppError("CSRF_FAILED", "CSRF token missing or invalid"));
     return;
   }
   next();
+}
+
+/** The double-submit check on its own, for a route whose caller is identified only optionally. */
+export function csrfMatches(req: Request): boolean {
+  const header = req.get("x-csrf-token");
+  const cookie = req.cookies?.csrf_token as string | undefined;
+  return Boolean(header && cookie && header === cookie);
 }

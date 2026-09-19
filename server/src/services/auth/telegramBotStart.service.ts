@@ -1,6 +1,6 @@
 import { randomOtp, sha256Hex } from "../../lib/crypto.js";
 import { AuthSession } from "../../models/authSession.model.js";
-import { OTP_TTL_MS } from "./telegramSession.service.js";
+import { OTP_TTL_MS, otpMessage } from "./telegramSession.service.js";
 
 export const GENERIC_EXPIRED_REPLY =
   "This link has expired or was already used. Please start over on the website.";
@@ -50,7 +50,5 @@ export async function handleTelegramStart(input: TelegramStartInput): Promise<{ 
   session.expiresAt = session.expiresAt.getTime() < otpExpiresAt.getTime() ? otpExpiresAt : session.expiresAt;
   await session.save();
 
-  return {
-    message: `Your sign-in code is ${otp}\n\nNever share this code with anyone, even someone claiming to be support.`,
-  };
+  return { message: otpMessage(session.purpose, otp, false) };
 }

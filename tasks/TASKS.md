@@ -72,7 +72,7 @@ Sub-PRD: `01`. Nothing else is reachable without this.
     Gate screen, and STAFF off admin pages (in-shell "no access").
   - Seed: none new.
 
-- [ ] **Task 1d — Profile & sessions**
+- [x] **Task 1d — Profile & sessions**
   - Server: credential add/unlink endpoints, active-sessions listing, logout-all.
   - Client: `/profile` (credential panel, sessions list, sign-out-everywhere).
   - Seed: none new.

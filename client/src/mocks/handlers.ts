@@ -2,13 +2,17 @@ import { http, HttpResponse } from "msw";
 import type { HttpHandler } from "msw";
 import type {
   ChangePasswordInput,
+  CredentialMethod,
+  DeviceSession,
   EmailVerifyInput,
   ErrorCode,
   LoginInput,
   PasswordResetCompleteInput,
   PasswordResetRequestInput,
   PatchEmailInput,
+  ProfilePatchInput,
   RegisterInput,
+  SetPasswordInput,
   TelegramCompleteInput,
   TelegramLinkConfirmInput,
   TelegramResendInput,
@@ -37,6 +41,8 @@ interface MockTelegramSession {
   expiresAt: number;
   status: "AWAITING_START" | "AWAITING_OTP" | "AWAITING_PROFILE" | "CONSUMED";
   prefillDisplayName?: string;
+  /** Set on a link attempt from `/profile`: the email of the Account that started it. */
+  linkForEmail?: string;
   attempts: number;
   resends: number;
   lastSentAt: number | null;
@@ -221,6 +227,46 @@ function telegramStatusPayload(session: MockTelegramSession) {
       ? { prefill: { displayName: session.prefillDisplayName ?? "" } }
       : {}),
   };
+}
+
+/** The Telegram account a mock link attempt attaches. */
+export const MOCK_LINKED_TELEGRAM = { telegramId: 555_000_333, telegramUsername: "linked_mock_user" };
+
+const DEFAULT_DEVICE_SESSIONS: DeviceSession[] = [
+  {
+    id: "mock-device-this",
+    signedInAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+    lastActiveAt: new Date().toISOString(),
+    userAgent:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+    ip: "203.0.113.10",
+    current: true,
+  },
+  {
+    id: "mock-device-phone",
+    signedInAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+    lastActiveAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+    ip: "198.51.100.7",
+    current: false,
+  },
+];
+let deviceSessions: DeviceSession[] = [...DEFAULT_DEVICE_SESSIONS];
+let failDeviceSessions = false;
+
+/** Test-only seam: replaces the signed-in Account's Device sessions, or makes the list fail. */
+export function setMockDeviceSessions(sessions: DeviceSession[] | "error"): void {
+  failDeviceSessions = sessions === "error";
+  deviceSessions = sessions === "error" ? [] : sessions;
+}
+
+/** Writes a change to the signed-in Account through to the store, like a server save. */
+function saveCurrentUser(changes: Partial<User>, password?: string): User {
+  const stored = usersByEmail.get(currentUser!.email)!;
+  currentUser = { ...currentUser!, ...changes, updatedAt: new Date().toISOString() };
+  usersByEmail.set(currentUser.email, { user: currentUser, password: password ?? stored.password });
+  return currentUser;
 }
 
 function setMockCsrfCookie(): void {
@@ -464,6 +510,20 @@ export const handlers: HttpHandler[] = [
 
     if (session.status !== "AWAITING_OTP") {
       return HttpResponse.json(errorBody("OTP_INVALID", "Incorrect code"), { status: 401 });
+    }
+
+    if (session.linkForEmail) {
+      // Mirrors the server: only the Account that started a link attempt can finish it.
+      if (currentUser?.email !== session.linkForEmail) {
+        return HttpResponse.json(errorBody("SESSION_EXPIRED", "This sign-in attempt has expired"), {
+          status: 401,
+        });
+      }
+      if (body.code === TELEGRAM_MOCK_CODE) {
+        session.status = "CONSUMED";
+        const user = saveCurrentUser(MOCK_LINKED_TELEGRAM);
+        return HttpResponse.json({ data: { status: "CONSUMED", user } });
+      }
     }
 
     if (body.code === TELEGRAM_MOCK_CODE) {
@@ -774,6 +834,95 @@ export const handlers: HttpHandler[] = [
 
     return HttpResponse.json({ data: { linked: true } });
   }),
+
+  http.post("*/api/auth/telegram/link/session", () => {
+    if (!currentUser) return unauthorizedResponse();
+    if (currentUser.telegramId != null) {
+      return HttpResponse.json(
+        errorBody("TELEGRAM_ALREADY_LINKED", "This account already has a Linked Telegram"),
+        { status: 409 },
+      );
+    }
+    for (const [id, session] of telegramSessions) {
+      if (session.linkForEmail === currentUser.email && session.status !== "CONSUMED") {
+        telegramSessions.delete(id);
+      }
+    }
+    const sessionId = `mock-telegram-link-${nextTelegramSessionId++}`;
+    const now = Date.now();
+    telegramSessions.set(sessionId, {
+      sessionId,
+      createdAt: now,
+      expiresAt: now + TELEGRAM_START_TTL_MS,
+      status: "AWAITING_START",
+      linkForEmail: currentUser.email,
+      attempts: 0,
+      resends: 0,
+      lastSentAt: null,
+    });
+    return HttpResponse.json({
+      data: {
+        sessionId,
+        deepLink: `https://t.me/mock_inventory_bot?start=${sessionId}`,
+        expiresAt: new Date(now + TELEGRAM_START_TTL_MS).toISOString(),
+      },
+    });
+  }),
+
+  http.get("*/api/auth/sessions", () => {
+    if (!currentUser) return unauthorizedResponse();
+    if (failDeviceSessions) {
+      return HttpResponse.json(errorBody("NOT_FOUND", "Could not load sessions"), { status: 404 });
+    }
+    return HttpResponse.json({ data: { sessions: deviceSessions } });
+  }),
+
+  http.post("*/api/auth/logout-all", () => {
+    if (!currentUser) return unauthorizedResponse();
+    currentUser = null;
+    deviceSessions = [];
+    clearMockCsrfCookie();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.patch("*/api/auth/profile", async ({ request }) => {
+    if (!currentUser) return unauthorizedResponse();
+    const body = (await request.json()) as ProfilePatchInput;
+    return HttpResponse.json({ data: saveCurrentUser({ displayName: body.displayName }) });
+  }),
+
+  http.post("*/api/auth/password/set", async ({ request }) => {
+    if (!currentUser) return unauthorizedResponse();
+    if (currentUser.hasPassword) {
+      return HttpResponse.json(
+        errorBody("PASSWORD_ALREADY_SET", "This account already has a password"),
+        { status: 409 },
+      );
+    }
+    const body = (await request.json()) as SetPasswordInput;
+    return HttpResponse.json({ data: saveCurrentUser({ hasPassword: true }, body.password) });
+  }),
+
+  http.delete("*/api/auth/credentials/:method", ({ params }) => {
+    if (!currentUser) return unauthorizedResponse();
+    const method = params.method as CredentialMethod;
+    const holdsPassword = currentUser.hasPassword;
+    const holdsTelegram = currentUser.telegramId != null;
+    const held = method === "password" ? holdsPassword : holdsTelegram;
+    const othersRemain = method === "password" ? holdsTelegram : holdsPassword;
+
+    if (held && !othersRemain) {
+      return HttpResponse.json(errorBody("LAST_CREDENTIAL", "This is your only way to sign in"), {
+        status: 409,
+      });
+    }
+    if (!held) return HttpResponse.json({ data: currentUser });
+    const user =
+      method === "password"
+        ? saveCurrentUser({ hasPassword: false }, "")
+        : saveCurrentUser({ telegramId: undefined, telegramUsername: undefined });
+    return HttpResponse.json({ data: user });
+  }),
 ];
 
 /** Clears in-memory mock state between tests — `server.resetHandlers()` alone doesn't. */
@@ -792,5 +941,7 @@ export function resetMockState(): void {
   passwordResetTokens.clear();
   nextPasswordResetTokenId = 1;
   passwordResetRequestsByEmail.clear();
+  deviceSessions = [...DEFAULT_DEVICE_SESSIONS];
+  failDeviceSessions = false;
   clearMockCsrfCookie();
 }

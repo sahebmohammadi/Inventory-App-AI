@@ -11,6 +11,7 @@ import { RejectedPage } from "@/features/auth/pages/RejectedPage";
 import { ResetPasswordPage } from "@/features/auth/pages/ResetPasswordPage";
 import { TelegramLinkConfirmPage } from "@/features/auth/pages/TelegramLinkConfirmPage";
 import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage";
+import { ProfilePage } from "@/features/profile/pages/ProfilePage";
 import { APP_BASE } from "@/lib/appPaths";
 import { setNavigator } from "@/lib/navigation";
 
@@ -109,7 +110,7 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
         },
         {
           path: "profile",
-          element: <PlaceholderPage title="Profile" note="Arrives with Task 1d." />,
+          element: <ProfilePage />,
         },
         { path: "*", element: <NotFoundPage /> },
       ],

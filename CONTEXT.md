@@ -23,8 +23,12 @@ The short-lived Telegram sign-in handshake. It runs from the deep link through t
 _Avoid_: Session (unqualified), login session, Telegram session
 
 **Device session**:
-One signed-in browser or client for an Account, which lasts until it is signed out or revoked. "Active sessions" and "sign out everywhere" refer to these.
+One sign-in on one browser or client for an Account, which lasts until it is signed out, revoked or expires. It survives token refreshes; signing in twice from the same browser makes two. "Active sessions" refers to these.
 _Avoid_: Session (unqualified), login, token
+
+**Sign out everywhere**:
+Ending every Device session the Account holds, including the current one.
+_Avoid_: Log out all devices, revoke sessions
 
 **Link confirmation**:
 The emailed step that proves control of an existing Account's inbox before a Telegram account is attached to it.

@@ -26,6 +26,7 @@ export const ROUTES = {
     refresh: "/auth/refresh",
     logout: "/auth/logout",
     logoutAll: "/auth/logout-all",
+    sessions: "/auth/sessions",
     me: "/auth/me",
     profile: "/auth/profile",
     credential: (method: "password" | "telegram") => `/auth/credentials/${method}`,

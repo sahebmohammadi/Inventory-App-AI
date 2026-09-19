@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import type { Types } from "mongoose";
 import type {
   TelegramResendInput,
   TelegramSessionStartResponse,
@@ -10,9 +11,14 @@ import type {
 import { env } from "../../config/env.js";
 import { AppError } from "../../lib/AppError.js";
 import { hashesMatch, randomOtp, randomTokenHex, sha256Hex } from "../../lib/crypto.js";
-import { AuthSession, type AuthSessionDoc } from "../../models/authSession.model.js";
-import { User } from "../../models/user.model.js";
+import {
+  AuthSession,
+  type AuthSessionDoc,
+  type AuthSessionPurpose,
+} from "../../models/authSession.model.js";
+import { User, type UserDoc } from "../../models/user.model.js";
 import { getTelegramSender } from "../telegram/telegramSender.js";
+import { attachTelegram } from "./credentials.service.js";
 import { issueSession, type SessionTokens } from "./session.service.js";
 import { toUserEntity } from "./user.mapper.js";
 
@@ -30,8 +36,10 @@ export async function findLiveSession(sessionId: string): Promise<AuthSessionDoc
   return session;
 }
 
-/** POST /auth/telegram/session — starts the handshake with a fresh nonce and opaque id. */
-export async function startTelegramSession(): Promise<TelegramSessionStartResponse> {
+async function createAuthSession(
+  purpose: AuthSessionPurpose,
+  user: Types.ObjectId | null,
+): Promise<TelegramSessionStartResponse> {
   const sessionId = randomTokenHex(32);
   const nonce = randomTokenHex(32);
   const expiresAt = new Date(Date.now() + START_TTL_MS);
@@ -39,9 +47,9 @@ export async function startTelegramSession(): Promise<TelegramSessionStartRespon
   await AuthSession.create({
     sessionIdHash: sha256Hex(sessionId),
     nonceHash: sha256Hex(nonce),
-    purpose: "LOGIN",
+    purpose,
     status: "AWAITING_START",
-    user: null,
+    user,
     attempts: 0,
     resends: 0,
     expiresAt,
@@ -52,6 +60,37 @@ export async function startTelegramSession(): Promise<TelegramSessionStartRespon
     deepLink: `https://t.me/${env.TELEGRAM_BOT_USERNAME}?start=${nonce}`,
     expiresAt: expiresAt.toISOString(),
   };
+}
+
+/** POST /auth/telegram/session — starts the handshake with a fresh nonce and opaque id. */
+export async function startTelegramSession(): Promise<TelegramSessionStartResponse> {
+  return createAuthSession("LOGIN", null);
+}
+
+/**
+ * POST /auth/telegram/link/session — the same handshake, bound to the signed-in Account, which
+ * links Telegram on a correct code instead of signing in (PRD §3.4 "Linking from profile").
+ * One live link attempt per Account: starting another abandons the previous one.
+ */
+export async function startTelegramLinkSession(account: UserDoc): Promise<TelegramSessionStartResponse> {
+  if (account.telegramId != null) {
+    throw new AppError("TELEGRAM_ALREADY_LINKED", "This account already has a Linked Telegram");
+  }
+  await AuthSession.deleteMany({
+    purpose: "LINK_TELEGRAM",
+    user: account._id,
+    status: { $ne: "CONSUMED" },
+  });
+  return createAuthSession("LINK_TELEGRAM", account._id);
+}
+
+/** The bot's code message; a link attempt says so, so nobody mistakes it for a sign-in. */
+export function otpMessage(purpose: AuthSessionPurpose, otp: string, isResend: boolean): string {
+  const what = purpose === "LINK_TELEGRAM" ? "code to link Telegram to your account" : "sign-in code";
+  return (
+    `Your ${isResend ? "new " : ""}${what} is ${otp}\n\n` +
+    "Never share this code with anyone, even someone claiming to be support."
+  );
 }
 
 function resendAvailableAt(session: AuthSessionDoc): string | null {
@@ -119,7 +158,7 @@ export async function resendTelegramCode(input: TelegramResendInput): Promise<Te
 
   await getTelegramSender().sendMessage(
     session.telegramId,
-    `Your new sign-in code is ${otp}\n\nNever share this code with anyone, even someone claiming to be support.`,
+    otpMessage(session.purpose, otp, true),
   );
 
   const updated = await AuthSession.findOneAndUpdate(
@@ -143,18 +182,38 @@ export async function resendTelegramCode(input: TelegramResendInput): Promise<Te
   return buildStatusResponse(updated);
 }
 
+/** Who is calling verify, for a link attempt: the signed-in Account, if any, and whether an expired token was sent. */
+export interface LinkCaller {
+  account: UserDoc | undefined;
+  tokenExpired: boolean;
+}
+
 /**
  * POST /auth/telegram/verify. Case (a), a Telegram id already linked to an Account, signs in
  * whatever that Account's status or verification (Task 3 gates business routes, not this).
  * Case (b), an unrecognised Telegram id, only advances the Auth session state — creating the
- * Account from here is a separate ticket's job.
+ * Account from here is a separate ticket's job. A link attempt (`LINK_TELEGRAM`) instead
+ * attaches Telegram to `caller`, who must be the Account that started it.
  */
 export async function verifyTelegramCode(
   input: TelegramVerifyInput,
   req: Request,
+  caller: LinkCaller,
 ): Promise<{ response: TelegramVerifyResponse; tokens: SessionTokens | null }> {
   const session = await findLiveSession(input.sessionId);
   if (!session) {
+    throw new AppError("SESSION_EXPIRED", "This sign-in attempt has expired");
+  }
+
+  // A link attempt belongs to the Account that started it. Anyone else sees the same answer
+  // as for an unknown session, before the code is checked, so they can't burn its attempts.
+  const isLink = session.purpose === "LINK_TELEGRAM";
+  const account = caller.account;
+  if (isLink && !account && caller.tokenExpired) {
+    // A refreshable 401: the client renews its access token and retries this same request.
+    throw new AppError("TOKEN_EXPIRED", "Access token expired");
+  }
+  if (isLink && (!account || !session.user || !session.user.equals(account._id))) {
     throw new AppError("SESSION_EXPIRED", "This sign-in attempt has expired");
   }
 
@@ -185,6 +244,10 @@ export async function verifyTelegramCode(
     throw new AppError("OTP_INVALID", "Incorrect code", { attemptsLeft });
   }
 
+  if (isLink && account && session.telegramId != null) {
+    return { response: await linkTelegramFromProfile(session, account, session.telegramId), tokens: null };
+  }
+
   const user = session.telegramId != null ? await User.findOne({ telegramId: session.telegramId }) : null;
 
   if (user) {
@@ -210,4 +273,26 @@ export async function verifyTelegramCode(
     },
     tokens: null,
   };
+}
+
+/**
+ * A correct code on a link attempt. The caller is already signed in on a verified Account, so
+ * Telegram is attached straight away, with no confirmation email and no new Device session.
+ */
+async function linkTelegramFromProfile(
+  session: AuthSessionDoc,
+  caller: UserDoc,
+  telegramId: number,
+): Promise<TelegramVerifyResponse> {
+  let linked: UserDoc;
+  try {
+    linked = await attachTelegram(caller._id, telegramId, session.telegramUsername);
+  } catch (err) {
+    // The attempt is over either way; a refused link must not leave its code replayable.
+    await AuthSession.deleteOne({ _id: session._id });
+    throw err;
+  }
+  session.status = "CONSUMED";
+  await session.save();
+  return { status: "CONSUMED", user: toUserEntity(linked) };
 }

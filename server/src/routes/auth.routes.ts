@@ -1,8 +1,11 @@
 import { Router } from "express";
+import { z } from "zod";
 import { authSchemas } from "@inventory/shared";
 
 import * as authController from "../controllers/auth.controller.js";
-import { requireAuth } from "../middleware/requireAuth.js";
+import * as profileController from "../controllers/profile.controller.js";
+import { authorized } from "../middleware/guards.js";
+import { identifyCaller, requireAuth } from "../middleware/requireAuth.js";
 import { requireCsrf } from "../middleware/csrf.js";
 import { rateLimitByAccount, rateLimitByIp } from "../middleware/rateLimit.js";
 import { validate } from "../middleware/validate.js";
@@ -43,9 +46,11 @@ authRouter.post(
   authController.telegramSessionStart,
 );
 authRouter.get("/telegram/session/:id", authController.telegramSessionStatus);
+// Public for sign-in; a link attempt also needs its signed-in owner, identified if present.
 authRouter.post(
   "/telegram/verify",
   rateLimitByIp({ name: "telegram-verify", limit: 10, windowMs: FIFTEEN_MINUTES_MS }),
+  identifyCaller,
   validate(authSchemas.telegramVerifySchema),
   authController.telegramVerify,
 );
@@ -109,4 +114,39 @@ authRouter.post(
   "/password/reset/complete",
   validate(authSchemas.passwordResetCompleteSchema),
   authController.completePasswordResetRequest,
+);
+
+// Profile (PRD §7.7): only an Account with no Gate reaches these.
+const self = authorized("account:self");
+const credentialParamsSchema = z.object({ method: authSchemas.credentialMethodSchema });
+
+authRouter.get("/sessions", ...self, profileController.sessions);
+authRouter.post("/logout-all", ...self, requireCsrf, profileController.logoutAll);
+authRouter.patch(
+  "/profile",
+  ...self,
+  requireCsrf,
+  validate(authSchemas.profilePatchSchema),
+  profileController.updateProfile,
+);
+authRouter.post(
+  "/password/set",
+  ...self,
+  requireCsrf,
+  validate(authSchemas.setPasswordSchema),
+  profileController.setPassword,
+);
+authRouter.delete(
+  "/credentials/:method",
+  ...self,
+  requireCsrf,
+  validate(credentialParamsSchema, "params"),
+  profileController.deleteCredential,
+);
+authRouter.post(
+  "/telegram/link/session",
+  ...self,
+  requireCsrf,
+  rateLimitByAccount({ name: "telegram-link", limit: 10, windowMs: FIFTEEN_MINUTES_MS }),
+  profileController.telegramLinkSession,
 );

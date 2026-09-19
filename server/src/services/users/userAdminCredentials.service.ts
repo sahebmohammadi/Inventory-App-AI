@@ -1,9 +1,9 @@
 import type { EmailVerifyResendResponse, User as UserEntity } from "@inventory/shared";
 
-import { AppError } from "../../lib/AppError.js";
 import { randomTemporaryPassword } from "../../lib/crypto.js";
 import { hashPassword } from "../../lib/password.js";
 import type { UserDoc } from "../../models/user.model.js";
+import { removeCredential } from "../auth/credentials.service.js";
 import { sendEmailVerification } from "../auth/emailVerification.service.js";
 import { revokeAllRefreshTokens } from "../auth/sessionRevocation.service.js";
 import { toUserEntity } from "../auth/user.mapper.js";
@@ -57,13 +57,5 @@ export async function resendVerificationFor(targetId: string): Promise<EmailVeri
 /** DELETE /users/:id/credentials/telegram. An Account always keeps at least one Credential. */
 export async function unlinkTelegramFor(targetId: string): Promise<UserEntity> {
   const target = await findTargetAccount(targetId);
-  if (target.telegramId == null) return toUserEntity(target);
-
-  if (!target.passwordHash) {
-    throw new AppError("LAST_CREDENTIAL", "Telegram is this user's only way to sign in");
-  }
-  target.telegramId = undefined;
-  target.telegramUsername = undefined;
-  await target.save();
-  return toUserEntity(target);
+  return removeCredential(target._id, "telegram");
 }

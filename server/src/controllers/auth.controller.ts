@@ -153,7 +153,11 @@ export async function telegramSessionStatus(
 
 export async function telegramVerify(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { response, tokens } = await verifyTelegramCode(req.body as TelegramVerifyInput, req);
+    const { response, tokens } = await verifyTelegramCode(
+      req.body as TelegramVerifyInput,
+      req,
+      { account: req.account, tokenExpired: req.callerTokenExpired === true },
+    );
     if (tokens) {
       applySessionCookies(res, tokens);
     }

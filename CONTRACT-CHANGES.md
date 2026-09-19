@@ -288,3 +288,63 @@ This is purely additive. No existing schema, type, route or error code changes. 
 Rules that depend on the target record, not the caller's Role, are deliberately not Permissions. These are self-protection, last active admin, the approval gate and no negative stock. They stay in server services.
 
 **Applied**: 2026-09-19, at the user's explicit request in the Task 3 session. The server now guards with `authorized(permission)` (`server/src/middleware/guards.ts`). `requireRole` / `adminOnly` are removed. `server/tests/permissions.test.ts` pins the map to the PRD matrix row by row.
+
+---
+
+## 2026-09-19 — Device sessions list and set-password conflict (Task 1d)
+
+**Problem**: `/profile` must list the Account's active Device sessions (PRD §3.5, §7.7). But `/shared` has neither a route nor a response shape for that list, so the client would have to redeclare it. Separately, `POST /auth/password/set` is "no existing password" only (PRD §12). No error code says "this Account already has a password": `FORBIDDEN` would read as a permission problem.
+
+**Proposed change** — in `shared/routes.ts`, under `auth`:
+
+```ts
+    sessions: "/auth/sessions",
+```
+
+In `shared/schemas/auth.ts`:
+
+```ts
+/**
+ * One Device session = one refresh-token family (one sign-in; survives rotation).
+ * `signedInAt` is the family's first token; `lastActiveAt`, `userAgent` and `ip` come from its
+ * latest. `current` marks the family the caller's own access token belongs to.
+ */
+export const deviceSessionSchema = z.object({
+  id: z.string(),
+  signedInAt: z.string().datetime(),
+  lastActiveAt: z.string().datetime(),
+  userAgent: z.string().optional(),
+  ip: z.string().optional(),
+  current: z.boolean(),
+});
+
+/** GET /auth/sessions — revoked and expired families are omitted; newest activity first. */
+export const deviceSessionListResponseSchema = z.object({
+  sessions: z.array(deviceSessionSchema),
+});
+```
+
+In `shared/types.ts`:
+
+```ts
+export type DeviceSession = z.infer<typeof auth.deviceSessionSchema>;
+export type DeviceSessionListResponse = z.infer<typeof auth.deviceSessionListResponseSchema>;
+```
+
+In `shared/errors.ts`:
+
+```ts
+  PASSWORD_ALREADY_SET: 409,   // POST /auth/password/set on an Account that has a password
+```
+
+The other Task 1d routes need no new shapes:
+- `POST /auth/password/set`, `DELETE /auth/credentials/:method` and `PATCH /auth/profile` return `userEntitySchema`, the same as the admin unlink.
+- `POST /auth/telegram/link/session` returns `telegramSessionStartResponseSchema`.
+- A link-purpose `POST /auth/telegram/verify` returns the existing `CONSUMED` member of `telegramVerifyResponseSchema`.
+- `POST /auth/logout-all` is an empty 204.
+
+This change is purely additive.
+
+**In the meantime**: nothing is built against it; Task 1d waits for approval.
+
+**Applied**: 2026-09-19, approved by the user in the Task 1d session.
