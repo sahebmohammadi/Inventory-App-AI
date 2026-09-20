@@ -78,6 +78,14 @@ _Avoid_: Re-approval, restore
 The one remaining Account that is both Admin and active. It can't be demoted or rejected, so the app never ends up with nobody able to approve anyone.
 _Avoid_: Owner, super admin
 
+**Temporary password**:
+A password an admin issues on someone's behalf. It is shown once, to the admin, at the moment it's issued — never again, and never in a log. Whoever receives it must change it before using the app, and every Device session the Account had is ended.
+_Avoid_: Reset password, one-time password
+
+**Manual verification**:
+An admin vouching for an email address the Email verification pipeline couldn't confirm. It clears the Email verification Gate the same way a confirmed link would, and records which admin vouched.
+_Avoid_: Force verify, override
+
 ## Catalog
 
 **Category**:

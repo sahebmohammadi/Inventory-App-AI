@@ -92,7 +92,7 @@ Sub-PRD: `03`. Simplest domain; unblocks products.
 
 Sub-PRD: `02`. Depends on `01`.
 
-- [ ] **Task 3 — Role/status & admin actions**
+- [x] **Task 3 — Role/status & admin actions**
   - Server: guard chain (`requireVerified → requireActive → requireRole`),
     self-protection rules, admin user-management routes.
   - Client: `/users` admin page — approve/reject/reinstate/change-role/resend/

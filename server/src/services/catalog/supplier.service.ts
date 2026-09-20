@@ -9,9 +9,9 @@ import type {
 import { isValidObjectId } from "mongoose";
 
 import { AppError } from "../../lib/AppError.js";
+import { findPage, searchFilter } from "../../lib/listPage.js";
 import { isDuplicateKeyError } from "../../lib/mongoErrors.js";
 import { Supplier, type SupplierAttrs, type SupplierDoc } from "../../models/supplier.model.js";
-import { findPage, searchFilter } from "./catalogPage.js";
 import { countProductsReferencing, productCountsFor } from "./productUsage.js";
 
 const CONTACT_FIELDS = ["contactPerson", "phone", "telegram", "email", "address", "notes"] as const;

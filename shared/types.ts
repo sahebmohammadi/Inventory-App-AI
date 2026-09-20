@@ -45,6 +45,7 @@ export type DeviceSessionListResponse = z.infer<typeof auth.deviceSessionListRes
 
 export type UserQuery = z.infer<typeof users.userQuerySchema>;
 export type UserPatchInput = z.infer<typeof users.userPatchSchema>;
+export type TempPasswordResponse = z.infer<typeof users.tempPasswordResponseSchema>;
 
 export type CategoryCreateInput = z.infer<typeof categories.categoryCreateSchema>;
 export type CategoryUpdateInput = z.infer<typeof categories.categoryUpdateSchema>;

@@ -132,7 +132,7 @@ const ROUTES: RouteCase[] = [
 
 /**
  * Refusals only a guard produces. FORBIDDEN is absent on purpose: handlers use it for business
- * rules too (e.g. changing a verified email). The all-2xx admin test below covers requireRole.
+ * rules too (e.g. changing a verified email). The all-2xx admin test below covers requirePermission.
  */
 const GUARD_CODES = new Set<string>([
   "UNAUTHORIZED",

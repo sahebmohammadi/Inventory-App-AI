@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { APP_PATHS } from "@/lib/appPaths";
 
 /**
- * Error boundary for role-only pages: explains a `requireRole` 403 inside the shell, keeping the
+ * Error boundary for gated pages: explains a `requirePermission` 403 inside the shell, keeping the
  * URL, and passes every other error up to the next boundary.
  */
 export function NoAccessBoundary() {

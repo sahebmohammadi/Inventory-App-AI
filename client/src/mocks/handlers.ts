@@ -335,6 +335,25 @@ export function seedMockAccount(input: {
   return user;
 }
 
+/** Every seeded Account, for handlers kept in their own files (`/users` lists these). */
+export function mockAllUsers(): User[] {
+  return [...usersByEmail.values()].map((stored) => stored.user);
+}
+
+/**
+ * Writes a change to any Account through to the store — the admin equivalent of
+ * `saveCurrentUser`, which only ever touches the signed-in one. Keeps `currentUser` in step
+ * when an admin acts on their own row.
+ */
+export function mockSaveUser(id: string, changes: Partial<User>): User | undefined {
+  const stored = [...usersByEmail.values()].find((entry) => entry.user._id === id);
+  if (!stored) return undefined;
+  const user: User = { ...stored.user, ...changes, updatedAt: new Date().toISOString() };
+  usersByEmail.set(user.email, { ...stored, user });
+  if (currentUser?._id === id) currentUser = user;
+  return user;
+}
+
 function buildUser(displayName: string, email: string, isFirst: boolean): User {
   const now = new Date().toISOString();
   return {

@@ -1,4 +1,8 @@
-import type { EmailVerifyResendResponse, User as UserEntity } from "@inventory/shared";
+import type {
+  EmailVerifyResendResponse,
+  TempPasswordResponse,
+  User as UserEntity,
+} from "@inventory/shared";
 
 import { randomTemporaryPassword } from "../../lib/crypto.js";
 import { hashPassword } from "../../lib/password.js";
@@ -9,17 +13,12 @@ import { revokeAllRefreshTokens } from "../auth/sessionRevocation.service.js";
 import { toUserEntity } from "../auth/user.mapper.js";
 import { findTargetAccount } from "./findTargetAccount.js";
 
-/** Pending CONTRACT-CHANGES.md (2026-09-19): `tempPasswordResponseSchema` in /shared. */
-export interface TemporaryPasswordResponse {
-  temporaryPassword: string;
-}
-
 /**
  * POST /users/:id/password/temp. The plaintext exists only in this return value. It is never
  * stored or logged. Adds a password Credential to a Telegram-only Account, and signs the
  * Account out everywhere, since whoever held its sessions may not be its owner.
  */
-export async function issueTemporaryPassword(targetId: string): Promise<TemporaryPasswordResponse> {
+export async function issueTemporaryPassword(targetId: string): Promise<TempPasswordResponse> {
   const target = await findTargetAccount(targetId);
   const temporaryPassword = randomTemporaryPassword();
 

@@ -16,7 +16,8 @@ type IdParams = { id: string };
 
 export async function list(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    sendData(res, await listUsers(req.query as UserQuery), 200);
+    const { users, meta } = await listUsers(req.query as unknown as UserQuery);
+    sendData(res, users, 200, meta);
   } catch (err) {
     next(err);
   }

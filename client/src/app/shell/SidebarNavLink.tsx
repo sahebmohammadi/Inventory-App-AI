@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import type { NavItem } from "./navItems";
 
 /**
- * `badgeCount` is left undefined until Task 3 supplies the real pending-user count;
- * an undefined count renders no badge at all.
+ * `badgeCount` is the number of Accounts waiting for approval, on the Users item only. An
+ * undefined count — still loading, or an item that has no badge — renders nothing.
  */
 export function SidebarNavLink({ item, badgeCount }: { item: NavItem; badgeCount?: number }) {
   const Icon = item.icon;

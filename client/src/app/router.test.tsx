@@ -2,14 +2,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import type { RouteObject } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { seedMockAccount } from "@/mocks/handlers";
 import { trackRequests } from "@/test/gatePages";
 
+import { NoAccessBoundary } from "./guards/NoAccessBoundary";
 import { createAppRoutes } from "./router";
 
 const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+/** Every route in the tree that hands its children to `NoAccessBoundary`. */
+function findGatedGroups(routes: RouteObject[]): RouteObject[] {
+  return routes.flatMap((route) => [
+    ...(route.ErrorBoundary === NoAccessBoundary ? [route] : []),
+    ...findGatedGroups(route.children ?? []),
+  ]);
+}
 
 /** Mounts the real, guarded route tree at `initialEntry`. */
 function renderApp(initialEntry: string) {
@@ -144,20 +154,40 @@ describe("route guards — signed in", () => {
   });
 });
 
-describe("route guards — admin pages", () => {
-  it("tells staff they have no access, keeping the address", async () => {
-    signIn({ role: "STAFF" });
-    const router = renderApp("/app/users");
+describe("route guards — permission-gated pages", () => {
+  it.each(["/app/users", "/app/settings"])(
+    "tells a Role without the permission it has no access to %s, keeping the address",
+    async (path) => {
+      signIn({ role: "STAFF" });
+      const router = renderApp(path);
 
-    expect(
-      await screen.findByRole("heading", { name: "You don't have access to this page" }),
-    ).toBeVisible();
-    expect(currentUrl(router)).toBe("/app/users");
-  });
+      expect(
+        await screen.findByRole("heading", { name: "You don't have access to this page" }),
+      ).toBeVisible();
+      expect(currentUrl(router)).toBe(path);
+    },
+  );
 
-  it("lets admins in", async () => {
+  it("lets a Role holding the permission in", async () => {
     signIn({ role: "ADMIN" });
     renderApp("/app/settings");
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeVisible();
+  });
+
+  /*
+   * The group is a `NoAccessBoundary` with no loader of its own, so a page added to it is only
+   * guarded if it brings its own. Placement inside the group looks like protection; this is what
+   * makes that true.
+   */
+  it("gives every page under NoAccessBoundary its own permission loader", () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const gatedGroups = findGatedGroups(createAppRoutes(queryClient));
+
+    expect(gatedGroups.length).toBeGreaterThan(0);
+    for (const group of gatedGroups) {
+      for (const child of group.children ?? []) {
+        expect(child.loader, `${String(child.path)} has no permission loader`).toBeDefined();
+      }
+    }
   });
 });

@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { Role, User } from "@inventory/shared";
+import { can } from "@inventory/shared";
+import type { Permission, User } from "@inventory/shared";
 import { data, redirect } from "react-router";
 import type { LoaderFunction, MiddlewareFunction } from "react-router";
 
@@ -60,18 +61,20 @@ export function createRouteGuards(queryClient: QueryClient) {
   };
 
   /**
-   * Role-only pages answer 403 rather than redirecting, so the URL stays put and the route's own
+   * Gated pages answer 403 rather than redirecting, so the URL stays put and the route's own
    * `ErrorBoundary` (`NoAccessBoundary`) explains it inside the shell. This one is a `loader`, not
    * middleware: an error thrown by middleware skips to the highest route with a loader, while a
    * loader's error lands on the nearest boundary.
+   *
+   * Access comes from the permission map, never from a Role read here (root CLAUDE.md rule 6).
    */
-  function requireRole(role: Role): LoaderFunction {
+  function requirePermission(permission: Permission): LoaderFunction {
     return async () => {
       const user = await sessionUser();
-      if (user?.role !== role) throw data(null, { status: 403 });
+      if (!user || !can(user.role, permission)) throw data(null, { status: 403 });
       return null;
     };
   }
 
-  return { requireGuest, requireSignedIn, requireNoGate, requireRole };
+  return { requireGuest, requireSignedIn, requireNoGate, requirePermission };
 }

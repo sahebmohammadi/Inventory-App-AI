@@ -217,28 +217,73 @@ client all typecheck.
 
 ## 2026-09-19 — Admin user management gaps (Task 3)
 
-**Problem**: `shared/schemas/users.ts` and `shared/errors.ts` can't fully express the `/users` surface from sub-PRD 02 §4:
+**Revised 2026-09-20.** The original proposal called `GET /users` unpaginated and added a
+`userListResponseSchema` wrapping the rows in `{ users }`. In the Task 3 grilling session the page
+was specced as a paginated, sortable table (`client/CLAUDE.md`), which makes both of those wrong on
+arrival. This revision proposes pagination and sort instead, and drops the wrapper so `/users`
+returns `data: User[]` + `meta` exactly like `/categories` and `/suppliers`. A fifth gap — the
+optional rejection reason — surfaced in the same session and is folded in here rather than filed
+separately. Nothing was ever built against the original proposal.
 
-1. **`verified` filter is inverted for `"false"`.** `userQuerySchema.verified` is `z.coerce.boolean().optional()`. Query strings are strings, and `Boolean("false") === true`, so `GET /users?verified=false` returns *verified* Accounts.
-2. **No response schemas.** `GET /users` and `POST /users/:id/password/temp` return shapes that nothing in `/shared` describes. The client would have to redeclare them.
-3. **No dedicated error codes for self-protection.** "Admin can't reject/demote themselves" and "the last active admin can't be demoted or rejected" both come back as a generic `FORBIDDEN`. The `/users` UI can't tell them apart from a missing role.
+**Problem**: `shared/schemas/users.ts` and `shared/errors.ts` can't fully express the `/users`
+surface from sub-PRD 02 §4:
+
+1. **`verified` filter is inverted for `"false"`.** `userQuerySchema.verified` is
+   `z.coerce.boolean().optional()`. Query strings are strings, and `Boolean("false") === true`, so
+   `GET /users?verified=false` returns *verified* Accounts.
+2. **No pagination or sort.** `userQuerySchema` has no `page`, `limit`, `sort` or `order`, so the
+   endpoint can only ever return every matching Account in one fixed order. Every other list
+   endpoint in the contract takes `paginationQuerySchema` plus a `sort`/`order` pair.
+3. **No response schema for the temporary password.** `POST /users/:id/password/temp` returns a
+   shape nothing in `/shared` describes, so the client would have to redeclare it.
+4. **No dedicated error codes for self-protection.** "An admin can't reject or demote themselves"
+   and "the last active admin can't be demoted or rejected" both come back as a generic
+   `FORBIDDEN`. The `/users` UI can't tell either apart from a missing permission.
+5. **The rejection reason is optional.** PRD §7.13 says "Reject with reason", and `/rejected` shows
+   `statusReason` to the person who was shut out — but `userPatchSchema.statusReason` is
+   `.optional()`, so a rejection can leave them with no explanation and no next step. Marking the
+   field required in the client form instead would be the hand-rolled parallel validation that root
+   `CLAUDE.md` rule 5 forbids.
 
 **Proposed change** — in `shared/schemas/users.ts`:
 
 ```ts
-import { userEntitySchema } from "./auth";
+import { z } from "zod";
+import { accountStatusSchema, roleSchema } from "./auth";
+import { paginationQuerySchema, sortOrderSchema } from "./common";
 
-export const userQuerySchema = z.object({
+/** GET /users — newest first unless asked otherwise; `limit` keeps the shared default of 20. */
+export const userQuerySchema = paginationQuerySchema.extend({
   status: accountStatusSchema.optional(),
   role: roleSchema.optional(),
-  verified: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
-  search: z.string().optional(),
+  verified: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
+  search: z.string().trim().max(100).optional(),
+  sort: z.enum(["createdAt", "displayName", "lastLoginAt"]).default("createdAt"),
+  order: sortOrderSchema.default("desc"),
 });
 
-/** GET /users — unpaginated; PENDING first, then newest first. */
-export const userListResponseSchema = z.object({
-  users: z.array(userEntitySchema),
-});
+/**
+ * PATCH /users/:id. A rejection must say why: the reason is the only thing `/rejected` can show
+ * the person it shut out. Every other transition ignores it.
+ */
+export const userPatchSchema = z
+  .object({
+    role: roleSchema.optional(),
+    status: accountStatusSchema.optional(),
+    statusReason: z.string().max(300).optional(),
+  })
+  .superRefine((patch, ctx) => {
+    if (patch.status === "REJECTED" && !patch.statusReason?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["statusReason"],
+        message: "A rejection needs a reason",
+      });
+    }
+  });
 
 /** POST /users/:id/password/temp — the only time the plaintext is ever returned. */
 export const tempPasswordResponseSchema = z.object({
@@ -249,7 +294,6 @@ export const tempPasswordResponseSchema = z.object({
 In `shared/types.ts` (with the other `users` types):
 
 ```ts
-export type UserListResponse = z.infer<typeof users.userListResponseSchema>;
 export type TempPasswordResponse = z.infer<typeof users.tempPasswordResponseSchema>;
 ```
 
@@ -260,15 +304,46 @@ In `shared/errors.ts`:
   LAST_ADMIN: 409,    // the change would leave no active admin
 ```
 
-`LAST_ADMIN` is a 409 because it's a conflict with current state, not a permission. It clears as soon as another admin exists. Neither code joins `GATE_ERROR_CODES`.
+`LAST_ADMIN` is a 409 because it's a conflict with current state, not a permission — it clears as
+soon as another active admin exists. Neither code joins `GATE_ERROR_CODES`.
 
-Everything else the routes return already has a schema: PATCH, verify-manually and unlink Telegram return `userEntitySchema`, and admin resend returns `emailVerifyResendResponseSchema`. Verify-manually takes no body, because its typed confirmation is UI-only.
+**No `userListResponseSchema`.** `GET /users` returns the rows as the envelope's own `data`, with a
+`PageMeta` alongside: `{ data: User[], meta }`. That is the shape `findPage` + `sendData` already
+produce for `/categories` and `/suppliers`, and the client's existing `listPage` helper reads it
+unchanged. A second list convention that exists only on this one endpoint would be the drift the
+frozen contract is for.
+
+Everything else these routes return already has a schema: PATCH, verify-manually and unlink Telegram
+return `userEntitySchema`, and admin resend returns `emailVerifyResendResponseSchema`.
+Verify-manually takes no body, because its typed confirmation is UI-only.
+
+**Knock-on**: `userPatchSchema` becomes a `ZodEffects`, so it loses the `ZodObject` builder methods
+— `.extend()`, `.partial()`, `.pick()`, `.omit()`. Nothing in `/server` or `/client` calls any of
+them on it today, and `validate()` uses `.parse`, which is unaffected. If a future task needs a
+derived shape, derive it from the inner object and re-apply the refinement.
 
 **In the meantime**:
-- The server returns `{ users }` and `{ temporaryPassword }` exactly as proposed. The temp-password type is declared locally in `server/src/services/users/userAdminCredentials.service.ts`, marked as pending this entry.
-- Self-action and last-admin refusals throw `FORBIDDEN` (`server/src/services/users/userStatus.service.ts`).
+- The server still returns `{ users }` from `GET /users` and `{ temporaryPassword }` from the temp
+  password route. The temp-password type stays declared locally in
+  `server/src/services/users/userAdminCredentials.service.ts`, marked as pending this entry.
+- Self-action and last-admin refusals throw `FORBIDDEN`
+  (`server/src/services/users/userStatus.service.ts`).
 - `?verified=false` stays wrong. Its test in `server/tests/users.routes.test.ts` is `it.skip`'d.
+- Rejections with an empty reason are accepted.
 - The client `/users` page waits for this to be applied.
+
+**Applied**: 2026-09-20, at the user's request in the Task 3 session — `shared/schemas/users.ts`,
+`shared/types.ts` and `shared/errors.ts`, as proposed. `/shared` and `/client` typecheck. `/server`
+is left with the two expected errors in `users.controller.ts` and `users.routes.ts`, which Stage 1
+of Task 3 resolves.
+
+One consequence this entry did not predict, found on applying it: `validate()`
+(`server/src/middleware/validate.ts`) is typed `validate<T>(schema: ZodType<T>)`, which pins a
+schema's **input** type to its **output** type. `userQuerySchema`'s `verified` transform makes the
+two differ, so the middleware rejects it — the `.default()`s are fine, the transform is not. The
+fix is in `/server`, not the contract: widen to
+`validate<TOut, TIn = TOut>(schema: ZodType<TOut, ZodTypeDef, TIn>, ...)`, which was verified to
+accept `categoryQuerySchema`, `userQuerySchema` and the refined `userPatchSchema`.
 
 ---
 

@@ -6,6 +6,8 @@ import { resetMockCatalog } from "@/mocks/catalogHandlers";
 import { resetMockState } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 
+import { installMockMatchMedia, setMockMediaMatches } from "./matchMedia";
+
 // jsdom doesn't implement this; input-otp's password-manager-badge detection calls it.
 if (!document.elementFromPoint) {
   document.elementFromPoint = () => null;
@@ -29,11 +31,14 @@ if (!globalThis.ResizeObserver) {
   };
 }
 
+installMockMatchMedia();
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetMockState();
   resetMockCatalog();
+  setMockMediaMatches(true);
 });
 afterAll(() => server.close());

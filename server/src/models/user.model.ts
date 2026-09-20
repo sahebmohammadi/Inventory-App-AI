@@ -71,6 +71,9 @@ const userSchema = new Schema<UserAttrs>(
  * `pre("validate")` runs on both `.save()` and `Model.create()`, before Mongoose's own
  * required-field checks, so this fires no matter which entry point is used.
  */
+/** Shared by the `displayName` index and the query that sorts on it — they must agree. */
+export const DISPLAY_NAME_COLLATION = { locale: "en", strength: 2 } as const;
+
 userSchema.pre("validate", function () {
   if (!this.passwordHash && this.telegramId == null) {
     throw new AppError("LAST_CREDENTIAL", "A user must have at least one sign-in credential");
@@ -79,5 +82,12 @@ userSchema.pre("validate", function () {
 
 // Backs the /users status filter and the newest-first order within it.
 userSchema.index({ status: 1, createdAt: -1 });
+// The /users sort presets. `_id` is the tiebreaker findPage adds, in both directions; the
+// unfiltered default sort needs its own index, since the one above is prefixed by `status`.
+userSchema.index({ createdAt: -1, _id: -1 });
+userSchema.index({ lastLoginAt: -1, _id: -1 });
+// Case-insensitive, so "ada patel" files with the A's rather than after every capital letter.
+// `listUsers` sorts with this same collation; an index only serves a query that matches it.
+userSchema.index({ displayName: 1, _id: 1 }, { collation: DISPLAY_NAME_COLLATION });
 
 export const User = model<UserAttrs>("User", userSchema);

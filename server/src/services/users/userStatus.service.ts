@@ -5,11 +5,7 @@ import { User, type UserDoc } from "../../models/user.model.js";
 import { toUserEntity } from "../auth/user.mapper.js";
 import { revokeAllRefreshTokens } from "../auth/sessionRevocation.service.js";
 import { findTargetAccount } from "./findTargetAccount.js";
-
-/*
- * Self-protection and last-admin refusals use FORBIDDEN until the contract gains dedicated
- * codes (CONTRACT-CHANGES.md, 2026-09-19 entry: SELF_ACTION, LAST_ADMIN).
- */
+import { notifyStatusChange } from "./statusNotification.service.js";
 
 const ACTIVE_ADMIN = { role: "ADMIN", status: "ACTIVE" } as const;
 
@@ -46,17 +42,17 @@ function assertTransitionAllowed(target: UserDoc, nextStatus: AccountStatus): vo
 function assertNotSelfDestructive(actor: UserDoc, target: UserDoc, next: StatusFields): void {
   if (!actor._id.equals(target._id)) return;
   if (next.status === "REJECTED") {
-    throw new AppError("FORBIDDEN", "You can't reject your own account");
+    throw new AppError("SELF_ACTION", "You can't reject your own account");
   }
   if (target.role === "ADMIN" && next.role !== "ADMIN") {
-    throw new AppError("FORBIDDEN", "You can't remove your own admin role");
+    throw new AppError("SELF_ACTION", "You can't remove your own admin role");
   }
 }
 
 async function assertAnotherActiveAdminExists(target: UserDoc): Promise<void> {
   const another = await User.exists({ ...ACTIVE_ADMIN, _id: { $ne: target._id } });
   if (!another) {
-    throw new AppError("FORBIDDEN", "The last active admin can't be demoted or rejected");
+    throw new AppError("LAST_ADMIN", "The last active admin can't be demoted or rejected");
   }
 }
 
@@ -71,7 +67,7 @@ async function saveKeepingAnActiveAdmin(target: UserDoc, previous: StatusFields)
 
   target.set(previous);
   await target.save();
-  throw new AppError("FORBIDDEN", "The last active admin can't be demoted or rejected");
+  throw new AppError("LAST_ADMIN", "The last active admin can't be demoted or rejected");
 }
 
 /** PATCH /users/:id — approve, reject, reinstate, change role. */
@@ -117,6 +113,9 @@ export async function updateUser(
 
   if (statusChanges && next.status === "REJECTED") {
     await revokeAllRefreshTokens(target._id);
+  }
+  if (statusChanges) {
+    await notifyStatusChange(target, previous.status);
   }
 
   return toUserEntity(target);

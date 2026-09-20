@@ -1,31 +1,36 @@
-import type { PipelineStage } from "mongoose";
-import type { User as UserEntity, UserQuery } from "@inventory/shared";
+import type { PageMeta, User as UserEntity, UserQuery } from "@inventory/shared";
+import type { QueryFilter } from "mongoose";
 
-import { escapeRegex } from "../../lib/escapeRegex.js";
-import { User, type UserAttrs } from "../../models/user.model.js";
+import { findPage, searchFilter } from "../../lib/listPage.js";
+import { DISPLAY_NAME_COLLATION, User, type UserAttrs } from "../../models/user.model.js";
 import { toUserEntity } from "../auth/user.mapper.js";
 
-function buildMatch({ status, role, verified, search }: UserQuery): PipelineStage.Match["$match"] {
-  const match: PipelineStage.Match["$match"] = {};
-  if (status) match.status = status;
-  if (role) match.role = role;
-  if (verified !== undefined) match.emailVerified = verified;
-
-  const term = search?.trim();
-  if (term) {
-    const pattern = new RegExp(escapeRegex(term), "i");
-    match.$or = [{ displayName: pattern }, { email: pattern }, { telegramUsername: pattern }];
-  }
-  return match;
+function buildFilter({ status, role, verified, search }: UserQuery): QueryFilter<UserAttrs> {
+  const filter: QueryFilter<UserAttrs> = {
+    ...searchFilter<UserAttrs>(search, ["displayName", "email", "telegramUsername"]),
+  };
+  if (status) filter.status = status;
+  if (role) filter.role = role;
+  if (verified !== undefined) filter.emailVerified = verified;
+  return filter;
 }
 
-/** GET /users — PENDING Accounts first (they're waiting on an admin), then newest first. */
-export async function listUsers(query: UserQuery): Promise<{ users: UserEntity[] }> {
-  const rows = await User.aggregate<UserAttrs>([
-    { $match: buildMatch(query) },
-    { $addFields: { pendingRank: { $cond: [{ $eq: ["$status", "PENDING"] }, 0, 1] } } },
-    { $sort: { pendingRank: 1, createdAt: -1, _id: -1 } },
-    { $project: { pendingRank: 0 } },
-  ]);
-  return { users: rows.map((row) => toUserEntity(User.hydrate(row))) };
+/**
+ * GET /users — one page, newest first unless asked otherwise.
+ *
+ * PRD §7.13 and sub-PRD 02 §3 both say "pending first". That ordering is deliberately not here:
+ * the approval queue is reached by filtering `status=PENDING`, which the client offers as a
+ * toolbar chip and a sidebar badge. See `docs/adr/0002-users-list-ordering.md`.
+ */
+export async function listUsers(
+  query: UserQuery,
+): Promise<{ users: UserEntity[]; meta: PageMeta }> {
+  const { docs, meta } = await findPage(User, buildFilter(query), {
+    sortField: query.sort,
+    order: query.order,
+    page: query.page,
+    limit: query.limit,
+    ...(query.sort === "displayName" ? { collation: DISPLAY_NAME_COLLATION } : {}),
+  });
+  return { users: docs.map(toUserEntity), meta };
 }

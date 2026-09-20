@@ -9,9 +9,9 @@ import type {
 import { isValidObjectId } from "mongoose";
 
 import { AppError } from "../../lib/AppError.js";
+import { findPage, searchFilter } from "../../lib/listPage.js";
 import { isDuplicateKeyError } from "../../lib/mongoErrors.js";
 import { Category, type CategoryAttrs, type CategoryDoc } from "../../models/category.model.js";
-import { findPage, searchFilter } from "./catalogPage.js";
 import { countProductsReferencing, productCountsFor } from "./productUsage.js";
 
 export function toCategoryEntity(doc: CategoryDoc): CategoryEntity {

@@ -1,8 +1,9 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 
+import { Pagination } from "@/components/Pagination";
+
 import type { CatalogPage } from "../api";
 import type { SortPreset } from "../hooks";
-import { CatalogPagination } from "./CatalogPagination";
 import { CatalogToolbar } from "./CatalogToolbar";
 import { CATALOG_GRID_CLASS, CatalogEmpty, CatalogGridSkeleton, CatalogLoadError } from "./CatalogListStates";
 
@@ -52,7 +53,7 @@ export function CatalogGridLayout<TItem extends { _id: string }>({
             </div>
           ))}
         </div>
-        <CatalogPagination meta={listQuery.data.meta} onPageChange={listParams.setPage} />
+        <Pagination meta={listQuery.data.meta} onPageChange={listParams.setPage} />
       </>
     );
   }

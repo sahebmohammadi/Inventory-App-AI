@@ -16,14 +16,17 @@ import {
   waitForEmailDispatches,
 } from "../src/services/email/emailDispatch.js";
 import { setEmailService } from "../src/services/email/index.js";
+import { setTelegramSender } from "../src/services/telegram/telegramSender.js";
 import { createAccount, sessionFor, withSession } from "./helpers/accounts.js";
 import { CapturingEmailService } from "./helpers/capturingEmailService.js";
+import { CapturingTelegramSender } from "./helpers/capturingTelegramSender.js";
 import { cookieHeader, parseCookies } from "./helpers.js";
 
 const app = createApp();
 const PASSWORD = "SecurePass42";
 
 let emailService: CapturingEmailService;
+let telegramSender: CapturingTelegramSender;
 
 beforeAll(async () => {
   await connectDb();
@@ -32,6 +35,8 @@ beforeAll(async () => {
 beforeEach(() => {
   emailService = new CapturingEmailService();
   setEmailService(emailService);
+  telegramSender = new CapturingTelegramSender();
+  setTelegramSender(telegramSender);
   setEmailDispatchBaseDelayMs(0);
 });
 
@@ -141,7 +146,7 @@ describe("self-protection", () => {
     const res = await patchUser(admin, admin, { status: "REJECTED", statusReason: "oops" });
 
     expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe("FORBIDDEN");
+    expect(res.body.error.code).toBe("SELF_ACTION");
     expect((await reload(admin)).status).toBe("ACTIVE");
   });
 
@@ -152,6 +157,7 @@ describe("self-protection", () => {
     const res = await patchUser(admin, admin, { role: "STAFF" });
 
     expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("SELF_ACTION");
     expect((await reload(admin)).role).toBe("ADMIN");
   });
 });
@@ -175,8 +181,8 @@ describe("last active admin", () => {
 
     const res = await patchUser(actor, target, { role: "STAFF" });
 
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe("FORBIDDEN");
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("LAST_ADMIN");
     const reverted = await reload(target);
     expect(reverted.role).toBe("ADMIN");
     expect(reverted.status).toBe("ACTIVE");
@@ -195,7 +201,7 @@ describe("last active admin", () => {
     const actor = await createAccount({ role: "ADMIN" });
     const other = await createAccount({ role: "ADMIN" });
 
-    const res = await patchUser(actor, other, { status: "REJECTED" });
+    const res = await patchUser(actor, other, { status: "REJECTED", statusReason: "Left" });
 
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe("REJECTED");
@@ -241,6 +247,19 @@ describe("rejection", () => {
     const me = await request(app).get("/api/auth/me").set("Cookie", cookieHeader(again));
     expect(me.body.data.status).toBe("REJECTED");
     expect(me.body.data.statusReason).toBe("Revoked");
+  });
+
+  it("refuses a rejection with no reason, and one that is only whitespace", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const staff = await createAccount();
+
+    for (const body of [{ status: "REJECTED" }, { status: "REJECTED", statusReason: "   " }]) {
+      const res = await patchUser(admin, staff, body);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("VALIDATION_ERROR");
+      expect(res.body.error.details.fieldErrors.statusReason).toBeTruthy();
+    }
+    expect((await reload(staff)).status).toBe("ACTIVE");
   });
 });
 
@@ -388,12 +407,69 @@ describe("admin resend verification", () => {
   });
 });
 
+describe("status notifications", () => {
+  async function linked(status: "PENDING" | "ACTIVE" | "REJECTED"): Promise<UserDoc> {
+    return createAccount({ status, telegramId: 500 + Math.floor(Math.random() * 100000) });
+  }
+
+  it("tells a Linked Account it was approved, rejected with the reason, then reinstated", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const target = await linked("PENDING");
+
+    expect((await patchUser(admin, target, { status: "ACTIVE" })).status).toBe(200);
+    expect(
+      (await patchUser(admin, target, { status: "REJECTED", statusReason: "Left the company" }))
+        .status,
+    ).toBe(200);
+    expect((await patchUser(admin, target, { status: "ACTIVE" })).status).toBe(200);
+
+    expect(telegramSender.sent.map((m) => m.telegramId)).toEqual([
+      target.telegramId,
+      target.telegramId,
+      target.telegramId,
+    ]);
+    const [approved, rejected, reinstated] = telegramSender.sent.map((m) => m.text);
+    expect(approved).toContain("approved");
+    expect(rejected).toContain("Left the company");
+    expect(reinstated).toContain("reinstated");
+  });
+
+  it("says nothing when only the role changes, or when the Account has no Telegram", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const linkedStaff = await linked("ACTIVE");
+    const unlinked = await createAccount({ status: "PENDING" });
+
+    expect((await patchUser(admin, linkedStaff, { role: "ADMIN" })).status).toBe(200);
+    expect((await patchUser(admin, unlinked, { status: "ACTIVE" })).status).toBe(200);
+
+    expect(telegramSender.sent).toEqual([]);
+  });
+
+  it("still applies the status change when the bot is down", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    setTelegramSender({ sendMessage: () => Promise.reject(new Error("Telegram is down")) });
+    const admin = await createAccount({ role: "ADMIN" });
+    const target = await linked("PENDING");
+
+    const res = await patchUser(admin, target, { status: "ACTIVE" });
+
+    expect(res.status).toBe(200);
+    expect((await reload(target)).status).toBe("ACTIVE");
+  });
+});
+
 describe("GET /users", () => {
   function listUsers(admin: UserDoc, query = "") {
     return withSession(request(app).get(`/api/users${query}`), sessionFor(admin));
   }
 
-  it("puts PENDING Accounts first, then newest first", async () => {
+  async function names(admin: UserDoc, query = ""): Promise<string[]> {
+    const res = await listUsers(admin, query);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return (res.body.data as { displayName: string }[]).map((u) => u.displayName);
+  }
+
+  it("returns newest first by default, with page meta and no password hashes", async () => {
     const admin = await createAccount({ role: "ADMIN", createdAt: new Date("2026-01-01") });
     await createAccount({ status: "PENDING", createdAt: new Date("2026-02-01"), displayName: "Old Pending" });
     await createAccount({ createdAt: new Date("2026-04-01"), displayName: "New Staff" });
@@ -402,13 +478,81 @@ describe("GET /users", () => {
     const res = await listUsers(admin);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.users.map((u: { displayName: string }) => u.displayName)).toEqual([
+    expect((res.body.data as { displayName: string }[]).map((u) => u.displayName)).toEqual([
+      "New Staff",
       "New Pending",
       "Old Pending",
-      "New Staff",
       admin.displayName,
     ]);
+    expect(res.body.meta).toEqual({ page: 1, limit: 20, total: 4, totalPages: 1 });
     expect(JSON.stringify(res.body)).not.toContain("passwordHash");
+  });
+
+  it("pages, and reports the same total on every page", async () => {
+    const admin = await createAccount({ role: "ADMIN", createdAt: new Date("2026-01-01") });
+    for (const day of [2, 3, 4]) {
+      await createAccount({ createdAt: new Date(`2026-01-0${day}`), displayName: `Person ${day}` });
+    }
+
+    const first = await listUsers(admin, "?limit=2");
+    const second = await listUsers(admin, "?limit=2&page=2");
+
+    expect((first.body.data as { displayName: string }[]).map((u) => u.displayName)).toEqual([
+      "Person 4",
+      "Person 3",
+    ]);
+    expect(first.body.meta).toEqual({ page: 1, limit: 2, total: 4, totalPages: 2 });
+    expect((second.body.data as { displayName: string }[]).map((u) => u.displayName)).toEqual([
+      "Person 2",
+      admin.displayName,
+    ]);
+    expect(second.body.meta.page).toBe(2);
+    expect(second.body.meta.total).toBe(4);
+  });
+
+  it("sorts by each preset in both directions", async () => {
+    const admin = await createAccount({
+      role: "ADMIN",
+      displayName: "Bea",
+      createdAt: new Date("2026-01-02"),
+      lastLoginAt: new Date("2026-05-02"),
+    });
+    await createAccount({
+      displayName: "Ada",
+      createdAt: new Date("2026-01-03"),
+      lastLoginAt: new Date("2026-05-03"),
+    });
+    await createAccount({
+      displayName: "Cy",
+      createdAt: new Date("2026-01-01"),
+      lastLoginAt: new Date("2026-05-01"),
+    });
+
+    expect(await names(admin, "?sort=displayName&order=asc")).toEqual(["Ada", "Bea", "Cy"]);
+    expect(await names(admin, "?sort=displayName&order=desc")).toEqual(["Cy", "Bea", "Ada"]);
+    expect(await names(admin, "?sort=createdAt&order=asc")).toEqual(["Cy", "Bea", "Ada"]);
+    expect(await names(admin, "?sort=lastLoginAt&order=desc")).toEqual(["Ada", "Bea", "Cy"]);
+  });
+
+  it("sorts names case-insensitively, so lowercase ones don't all land last", async () => {
+    const admin = await createAccount({ role: "ADMIN", displayName: "Zara Mathews" });
+    await createAccount({ displayName: "ada patel" });
+    await createAccount({ displayName: "Bea Nolan" });
+
+    expect(await names(admin, "?sort=displayName&order=asc")).toEqual([
+      "ada patel",
+      "Bea Nolan",
+      "Zara Mathews",
+    ]);
+  });
+
+  it("rejects a sort field that isn't a preset", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+
+    const res = await listUsers(admin, "?sort=passwordHash");
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
   });
 
   it("filters by status, role, verified and search", async () => {
@@ -422,26 +566,18 @@ describe("GET /users", () => {
     });
     await createAccount({ displayName: "abc", telegramUsername: "tg_handle", telegramId: 1234 });
 
-    const names = async (query: string) =>
-      ((await listUsers(admin, query)).body.data.users as { displayName: string }[]).map(
-        (u) => u.displayName,
-      );
-
-    expect(await names("?status=REJECTED")).toEqual(["Rex Rejected"]);
-    expect(await names("?role=ADMIN")).toEqual(["Ada Admin"]);
-    expect(await names("?verified=true")).not.toContain("Una Unverified");
-    expect(await names("?search=TG_HAND")).toEqual(["abc"]);
+    expect(await names(admin, "?status=REJECTED")).toEqual(["Rex Rejected"]);
+    expect(await names(admin, "?role=ADMIN")).toEqual(["Ada Admin"]);
+    expect(await names(admin, "?verified=true")).not.toContain("Una Unverified");
+    expect(await names(admin, "?search=TG_HAND")).toEqual(["abc"]);
     // The search term is literal text, not a regex.
-    expect(await names("?search=a.c")).toEqual([]);
+    expect(await names(admin, "?search=a.c")).toEqual([]);
   });
 
-  // Blocked on CONTRACT-CHANGES.md (2026-09-19): `z.coerce.boolean()` turns "false" into true.
-  it.skip("?verified=false returns only unverified Accounts", async () => {
+  it("?verified=false returns only unverified Accounts", async () => {
     const admin = await createAccount({ role: "ADMIN" });
     await createAccount({ emailVerified: false, emailVerifiedAt: null, status: "PENDING", displayName: "Una" });
 
-    const res = await listUsers(admin, "?verified=false");
-
-    expect(res.body.data.users.map((u: { displayName: string }) => u.displayName)).toEqual(["Una"]);
+    expect(await names(admin, "?verified=false")).toEqual(["Una"]);
   });
 });

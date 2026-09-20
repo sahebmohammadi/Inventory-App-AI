@@ -14,6 +14,7 @@ import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage";
 import { CategoriesPage } from "@/features/catalog/pages/CategoriesPage";
 import { SuppliersPage } from "@/features/catalog/pages/SuppliersPage";
 import { ProfilePage } from "@/features/profile/pages/ProfilePage";
+import { UsersPage } from "@/features/users/pages/UsersPage";
 import { APP_BASE } from "@/lib/appPaths";
 import { setNavigator } from "@/lib/navigation";
 
@@ -31,7 +32,7 @@ import { PlaceholderPage } from "./shell/PlaceholderPage";
  * guards share the app's session cache — and tests can hand in their own.
  */
 export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
-  const { requireGuest, requireSignedIn, requireNoGate, requireRole } =
+  const { requireGuest, requireSignedIn, requireNoGate, requirePermission } =
     createRouteGuards(queryClient);
 
   return [
@@ -97,15 +98,17 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
           element: <PlaceholderPage title="Archived" note="Arrives with Task 4d." />,
         },
         {
-          loader: requireRole("ADMIN"),
+          // Each gated page names the Permission it needs, rather than sharing one "admins only".
           ErrorBoundary: NoAccessBoundary,
           children: [
             {
               path: "users",
-              element: <PlaceholderPage title="Users" note="Arrives with Task 3." />,
+              loader: requirePermission("users:manage"),
+              element: <UsersPage />,
             },
             {
               path: "settings",
+              loader: requirePermission("settings:edit"),
               element: <PlaceholderPage title="Settings" note="Arrives with Task 5b." />,
             },
           ],

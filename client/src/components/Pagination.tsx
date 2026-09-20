@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-/** Prev / Next with "Page N of M"; hidden while everything fits on one page. */
-export function CatalogPagination({ meta, onPageChange }: { meta: PageMeta; onPageChange: (page: number) => void }) {
+/** Prev / Next with "Page N of M"; hidden while everything fits on one page. Shared by every server-paginated list. */
+export function Pagination({ meta, onPageChange }: { meta: PageMeta; onPageChange: (page: number) => void }) {
   if (meta.totalPages <= 1) return null;
   return (
     <nav aria-label="Pagination" className="flex items-center justify-between gap-2">
