@@ -11,7 +11,7 @@ import { Topbar } from "./Topbar";
  */
 export function AppLayout() {
   return (
-    <div className="flex min-h-svh w-full bg-background">
+    <div className="fixed inset-0 flex overflow-hidden bg-background">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
         <div className="flex h-14 shrink-0 items-center border-b border-sidebar-border px-4">
           <Link to={APP_PATHS.dashboard} className="font-semibold outline-none focus-visible:underline">
@@ -20,9 +20,9 @@ export function AppLayout() {
         </div>
         <SidebarNav />
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Topbar />
-        <main className="flex flex-1 flex-col p-4 md:p-6">
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 md:p-6">
           <Outlet />
         </main>
       </div>
