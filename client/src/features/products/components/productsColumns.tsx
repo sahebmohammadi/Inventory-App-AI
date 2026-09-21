@@ -3,8 +3,8 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 
 import type { DataColumnMeta, ListTableFeatures } from "@/components/DataTable";
+import { Money } from "@/components/Money";
 import { Checkbox } from "@/components/ui/checkbox";
-import { formatMoney } from "@/lib/money";
 
 import { ProductCell, ProductThumbnail } from "./productCells";
 import { ProductRowActions } from "./ProductRowActions";
@@ -106,13 +106,13 @@ export function productsColumns(sorting: ProductsSortState, selection: ProductsS
     helper.display({
       id: "costPrice",
       header: "Cost",
-      cell: ({ row }) => formatMoney(row.original.costPrice),
+      cell: ({ row }) => <Money amount={row.original.costPrice} />,
       meta: { align: "end" },
     }),
     helper.display({
       id: "salePrice",
       header: () => <SortHeader label="Sale" column="salePrice" {...sorting} />,
-      cell: ({ row }) => formatMoney(row.original.salePrice),
+      cell: ({ row }) => <Money amount={row.original.salePrice} />,
       meta: { align: "end", ...sortMeta("salePrice", sorting) },
     }),
     helper.display({

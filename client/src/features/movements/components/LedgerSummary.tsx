@@ -1,14 +1,14 @@
 import type { MovementTotals } from "@inventory/shared";
 
-import { formatMoney } from "@/lib/money";
+import { Money } from "@/components/Money";
 
 /** Totals for everything the filter matches — computed by the server, not summed from the page. */
 export function LedgerSummary({ totals }: { totals: MovementTotals }) {
   const tiles = [
     { label: "Units in", value: totals.unitsIn.toLocaleString() },
     { label: "Units out", value: totals.unitsOut.toLocaleString() },
-    { label: "Inbound value", value: formatMoney(totals.inboundValue) },
-    { label: "Income", value: formatMoney(totals.income) },
+    { label: "Inbound value", value: <Money amount={totals.inboundValue} /> },
+    { label: "Income", value: <Money amount={totals.income} /> },
   ];
   return (
     <dl aria-label="Totals for the current filter" className="grid grid-cols-2 gap-2 sm:grid-cols-4">

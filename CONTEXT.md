@@ -129,3 +129,11 @@ _Avoid_: Deleted product, inactive product
 **Opening quantity**:
 What a person types when adding a product to say how many units they already hold. It is not stored on the product: it becomes the product's Opening balance, a RECEIVE Movement in the creator's name.
 _Avoid_: Initial quantity, starting stock
+
+**Low-stock threshold**:
+One number for the whole app, set by an Admin. A product is low on stock when its On-hand is above zero and no more than this number, and out of stock at zero. Changing it changes which products count as low straight away; nothing is stored per product.
+_Avoid_: Reorder point, minimum stock, alert level
+
+**Currency**:
+The one currency every amount is shown in. Changing it relabels amounts; it never converts prices or history.
+_Avoid_: Default currency, base currency

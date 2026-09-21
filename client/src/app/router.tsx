@@ -17,6 +17,7 @@ import { MovementsPage } from "@/features/movements/pages/MovementsPage";
 import { ArchivedPage } from "@/features/products/pages/ArchivedPage";
 import { ProductsPage } from "@/features/products/pages/ProductsPage";
 import { ProfilePage } from "@/features/profile/pages/ProfilePage";
+import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 import { UsersPage } from "@/features/users/pages/UsersPage";
 import { APP_BASE } from "@/lib/appPaths";
 import { setNavigator } from "@/lib/navigation";
@@ -35,7 +36,7 @@ import { PlaceholderPage } from "./shell/PlaceholderPage";
  * guards share the app's session cache — and tests can hand in their own.
  */
 export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
-  const { requireGuest, requireSignedIn, requireNoGate, requirePermission } =
+  const { requireGuest, requireSignedIn, requireNoGate, loadSettings, requirePermission } =
     createRouteGuards(queryClient);
 
   return [
@@ -72,13 +73,13 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
     {
       path: APP_BASE,
       element: <AppLayout />,
-      middleware: [requireSignedIn, requireNoGate],
+      middleware: [requireSignedIn, requireNoGate, loadSettings],
       HydrateFallback: FullPageSkeleton,
       children: [
         DashboardIndexRedirect,
         {
           path: "dashboard",
-          element: <PlaceholderPage title="Dashboard" note="Arrives with Task 5a." />,
+          element: <PlaceholderPage title="Dashboard" note="Arrives with Task 5b." />,
         },
         {
           path: "products",
@@ -112,7 +113,7 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
             {
               path: "settings",
               loader: requirePermission("settings:edit"),
-              element: <PlaceholderPage title="Settings" note="Arrives with Task 5b." />,
+              element: <SettingsPage />,
             },
           ],
         },

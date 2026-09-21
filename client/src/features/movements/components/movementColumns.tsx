@@ -2,9 +2,9 @@ import type { MovementEntity } from "@inventory/shared";
 import { createColumnHelper } from "@tanstack/react-table";
 
 import type { ListTableFeatures } from "@/components/DataTable";
+import { Money } from "@/components/Money";
 import { MovementTypeBadge } from "@/components/MovementTypeBadge";
 import { formatDateTime } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
 import { signedDelta } from "@/lib/movementType";
 
 const helper = createColumnHelper<ListTableFeatures, MovementEntity>();
@@ -45,19 +45,19 @@ const balance = helper.accessor("quantityAfter", {
 
 const unitCost = helper.accessor("unitCost", {
   header: "Unit cost",
-  cell: ({ getValue }) => formatMoney(getValue()),
+  cell: ({ getValue }) => <Money amount={getValue()} />,
   meta: { align: "end" },
 });
 
 const unitPrice = helper.accessor("unitPrice", {
   header: "Unit price",
-  cell: ({ getValue }) => formatMoney(getValue()),
+  cell: ({ getValue }) => <Money amount={getValue()} />,
   meta: { align: "end" },
 });
 
 const value = helper.accessor("value", {
   header: "Value",
-  cell: ({ getValue }) => formatMoney(getValue()),
+  cell: ({ getValue }) => <Money amount={getValue()} />,
   meta: { align: "end" },
 });
 

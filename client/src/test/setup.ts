@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll } from "vitest";
 import { resetMockCatalog } from "@/mocks/catalogHandlers";
 import { resetMockProducts } from "@/mocks/productHandlers";
 import { resetMockState } from "@/mocks/handlers";
+import { resetMockSettings } from "@/mocks/settingsHandlers";
 import { server } from "@/mocks/server";
 
 import { installMockMatchMedia, setMockMediaMatches } from "./matchMedia";
@@ -41,6 +42,7 @@ afterEach(() => {
   resetMockState();
   resetMockCatalog();
   resetMockProducts();
+  resetMockSettings();
   setMockMediaMatches(true);
 });
 afterAll(() => server.close());

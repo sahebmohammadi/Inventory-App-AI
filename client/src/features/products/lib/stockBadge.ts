@@ -1,13 +1,11 @@
 import type { ProductListItem } from "@inventory/shared";
 
-/** Until Settings lands (Task 5a) this matches the server's stopgap threshold. */
-export const LOW_STOCK_THRESHOLD = 10;
-
 export type StockLevel = "out" | "low" | "in";
 
-export function stockLevel(product: Pick<ProductListItem, "quantity">): StockLevel {
+/** PRD §7.9: out is `quantity === 0`, low is `0 < quantity ≤ lowStockThreshold` (from Settings). */
+export function stockLevel(product: Pick<ProductListItem, "quantity">, lowStockThreshold: number): StockLevel {
   if (product.quantity === 0) return "out";
-  return product.quantity <= LOW_STOCK_THRESHOLD ? "low" : "in";
+  return product.quantity <= lowStockThreshold ? "low" : "in";
 }
 
 export const STOCK_LEVEL_LABEL: Record<StockLevel, string> = {

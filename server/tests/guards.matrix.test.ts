@@ -7,6 +7,7 @@ import { createApp } from "../src/app.js";
 import { connectDb } from "../src/config/db.js";
 import { RateLimitHit } from "../src/models/rateLimitHit.model.js";
 import { RefreshToken } from "../src/models/refreshToken.model.js";
+import { Settings } from "../src/models/settings.model.js";
 import { User, type UserDoc } from "../src/models/user.model.js";
 import { VerificationToken } from "../src/models/verificationToken.model.js";
 import {
@@ -128,6 +129,12 @@ const ROUTES: RouteCase[] = [
     send: (target) => request(app).delete(`/api/users/${target.id}/credentials/telegram`),
     permission: "users:credentials",
   },
+  { name: "GET /settings", send: () => request(app).get("/api/settings"), permission: "inventory:view" },
+  {
+    name: "PATCH /settings",
+    send: () => request(app).patch("/api/settings").send({ lowStockThreshold: 7 }),
+    permission: "settings:edit",
+  },
 ];
 
 /**
@@ -157,6 +164,7 @@ afterEach(async () => {
     RefreshToken.deleteMany({}),
     VerificationToken.deleteMany({}),
     RateLimitHit.deleteMany({}),
+    Settings.deleteMany({}),
   ]);
 });
 

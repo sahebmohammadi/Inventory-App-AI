@@ -7,6 +7,7 @@ import type { LoaderFunction, MiddlewareFunction } from "react-router";
 import { meQueryOptions } from "@/features/auth/hooks";
 import { landingRouteFor } from "@/features/auth/lib/landingRoute";
 import { loginPathWithNext } from "@/features/auth/lib/nextPath";
+import { settingsQueryOptions } from "@/features/settings/hooks";
 import { APP_PATHS } from "@/lib/appPaths";
 
 export type RouteGuards = ReturnType<typeof createRouteGuards>;
@@ -61,6 +62,15 @@ export function createRouteGuards(queryClient: QueryClient) {
   };
 
   /**
+   * App pages: Settings (currency, low-stock threshold) load before the page renders, so money
+   * and stock badges never show a guessed value. A failed load doesn't block navigation — the
+   * components that need Settings show a skeleton and retry through their own query.
+   */
+  const loadSettings: MiddlewareFunction = async () => {
+    await queryClient.ensureQueryData(settingsQueryOptions).catch(() => undefined);
+  };
+
+  /**
    * Gated pages answer 403 rather than redirecting, so the URL stays put and the route's own
    * `ErrorBoundary` (`NoAccessBoundary`) explains it inside the shell. This one is a `loader`, not
    * middleware: an error thrown by middleware skips to the highest route with a loader, while a
@@ -76,5 +86,5 @@ export function createRouteGuards(queryClient: QueryClient) {
     };
   }
 
-  return { requireGuest, requireSignedIn, requireNoGate, requirePermission };
+  return { requireGuest, requireSignedIn, requireNoGate, loadSettings, requirePermission };
 }

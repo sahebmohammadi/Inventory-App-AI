@@ -129,7 +129,7 @@ Sub-PRD: `04`. Depends on `01` + `03`. Highest risk — get the integrity rules 
 
 Sub-PRD: `05`. Reads the ledger from Phase 4.
 
-- [ ] **Task 5a — Settings**
+- [x] **Task 5a — Settings**
   - Server: `Settings` model, `GET/PATCH /settings`.
   - Client: `/settings` page.
   - Seed: the single Settings document (`lowStockThreshold: 10`, `currency: "USD"`).

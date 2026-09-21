@@ -8,6 +8,7 @@ import { Category } from "../src/models/category.model.js";
 import { Product } from "../src/models/product.model.js";
 import { StockMovement } from "../src/models/stockMovement.model.js";
 import { Supplier } from "../src/models/supplier.model.js";
+import { Settings } from "../src/models/settings.model.js";
 import { User, type UserDoc } from "../src/models/user.model.js";
 import * as stock from "../src/services/stock.service.js";
 import { createAccount, sessionFor, withSession } from "./helpers/accounts.js";
@@ -28,6 +29,7 @@ afterEach(async () => {
     Supplier.deleteMany({}),
     Product.deleteMany({}),
     StockMovement.collection.deleteMany({}),
+    Settings.deleteMany({}),
   ]);
 });
 
@@ -240,6 +242,26 @@ describe("GET /products", () => {
 
     const out = await as(staff).get("/products?stockStatus=out_of_stock");
     expect(out.body.data.map((p: { sku: string }) => p.sku)).toEqual(["H-4"]);
+  });
+
+  it("classifies low stock by the threshold in Settings", async () => {
+    const staff = await createAccount();
+    const admin = await createAccount({ role: "ADMIN" });
+    const category = await newCategory();
+    for (const [sku, qty] of [["T-3", 3], ["T-8", 8]] as const) {
+      const p = await createProduct(staff._id, { title: sku, sku, category: category._id });
+      await stock.recordMovement({ productId: p._id, type: "RECEIVE", quantity: qty, userId: staff._id });
+    }
+    const skus = async (status: string) =>
+      (await as(staff).get(`/products?stockStatus=${status}&sort=quantity&order=asc`)).body.data.map(
+        (p: { sku: string }) => p.sku,
+      );
+    expect(await skus("low_stock")).toEqual(["T-3", "T-8"]);
+
+    await withSession(request(app).patch("/api/settings").send({ lowStockThreshold: 5 }), sessionFor(admin));
+
+    expect(await skus("low_stock")).toEqual(["T-3"]);
+    expect(await skus("in_stock")).toEqual(["T-8"]);
   });
 });
 

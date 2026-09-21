@@ -4,18 +4,23 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import type { RouteObject } from "react-router";
 import { onTestFinished } from "vitest";
 
+import { settingsQueryKey } from "@/features/settings/hooks";
 import { server } from "@/mocks/server";
+import { mockSettings } from "@/mocks/settingsHandlers";
 
 /**
  * Renders one page at `path` among stub landing screens, so tests can assert where it navigates.
  * `routes` replace or add to the stubs; `initialEntry` opens the page with a query string.
+ * Settings start cached from the mock, as the app shell's prefetch leaves them;
+ * `prefetchSettings: false` leaves the page to load them itself.
  */
 export function renderGatePage(
   path: string,
   element: React.ReactNode,
-  options: { initialEntry?: string; routes?: RouteObject[] } = {},
+  options: { initialEntry?: string; routes?: RouteObject[]; prefetchSettings?: boolean } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (options.prefetchSettings !== false) queryClient.setQueryData(settingsQueryKey, mockSettings());
   const routes = options.routes ?? [];
   const stubs = ["/login", "/verify-email", "/change-password", "/rejected", "/pending", "/app/dashboard"]
     .filter((stubPath) => stubPath !== path && !routes.some((route) => route.path === stubPath))

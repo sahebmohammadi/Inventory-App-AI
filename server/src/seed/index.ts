@@ -5,6 +5,7 @@ import { catalogKey } from "../lib/catalogKey.js";
 import { hashPassword } from "../lib/password.js";
 import { Category } from "../models/category.model.js";
 import { Product } from "../models/product.model.js";
+import { DEFAULT_SETTINGS, SETTINGS_ID, Settings } from "../models/settings.model.js";
 import { StockMovement } from "../models/stockMovement.model.js";
 import { Supplier } from "../models/supplier.model.js";
 import { recordMovement } from "../services/stock.service.js";
@@ -225,6 +226,15 @@ async function seedArchive(admin: mongoose.Types.ObjectId): Promise<void> {
   console.log(`Archived ${plan.archive.length} products.`);
 }
 
+/** The single Settings document, at the PRD defaults and attributed to the seeded admin. */
+async function seedSettings(admin: mongoose.Types.ObjectId): Promise<void> {
+  await Settings.deleteMany({});
+  await Settings.create({ _id: SETTINGS_ID, ...DEFAULT_SETTINGS, updatedBy: admin });
+  console.log(
+    `Seeded settings — lowStockThreshold=${DEFAULT_SETTINGS.lowStockThreshold}, currency=${DEFAULT_SETTINGS.currency}.`,
+  );
+}
+
 function countBy(field: (def: SeedUserDef) => string): string {
   const counts = new Map<string, number>();
   for (const def of SEED_USERS) {
@@ -265,6 +275,7 @@ async function run(): Promise<void> {
   await seedProducts(admin._id);
   await seedMovements();
   await seedArchive(admin._id);
+  await seedSettings(admin._id);
 
   await mongoose.disconnect();
 }

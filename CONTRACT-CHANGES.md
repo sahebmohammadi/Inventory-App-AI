@@ -560,3 +560,34 @@ is exported from `shared/types.ts`; `productListItemSchema` omits and redeclares
 column had no data — `movementEntitySchema.product` is a bare id. Added
 `movementEntitySchema.productRef = { _id, title, sku }` and kept `product` as the id, so existing
 readers are untouched. The server populates it on every movement it returns.
+
+---
+
+## 2026-09-21 — Settings: non-empty patch, supported currency, `updatedBy` (Task 5a)
+
+**Problem**: three gaps in `shared/schemas/settings.ts`, from the Task 5a grilling session.
+
+1. `settingsPatchSchema` accepts `{}` (both keys optional). Rejecting it in the server by hand
+   would be a second validation path (root CLAUDE.md rule 5).
+2. `currency` accepts any three letters, so `"ABC"` gets saved and every amount renders as
+   "ABC 1.00".
+3. Nothing records who changed the settings, even though a threshold change alters low-stock
+   reporting across the app. The rest of the app records authorship (`createdBy`, `archivedBy`).
+
+**Proposed change**:
+
+- `settingsPatchSchema.currency`: after `.toUpperCase()`, refine it against
+  `Intl.supportedValuesOf("currency")` (ISO 4217 codes the runtime can format).
+- `settingsPatchSchema`: `.refine` requiring at least one of `lowStockThreshold` / `currency`.
+- `settingsEntitySchema.updatedBy`: `z.object({ _id, displayName }).nullable()`. It's `null`
+  while the document still holds the defaults it was created with on first read (nobody has
+  edited it); the seed sets a seeded admin. `Settings` picks this up via `z.infer`.
+
+**In the meantime**: no Settings code is written against these shapes. Task 5a is paused until
+this is applied.
+
+**Applied**: 2026-09-21, approved by the user in the Task 5a session. `supportedCurrencies` is
+also exported from the same file so the client's currency picker and the refinement use one list.
+Follow-up from code review (same session): `supportedCurrencies` falls back to `[]` on a runtime
+without `Intl.supportedValuesOf`, where the refinement accepts any `[A-Z]{3}` code. The shape of
+the contract is unchanged.

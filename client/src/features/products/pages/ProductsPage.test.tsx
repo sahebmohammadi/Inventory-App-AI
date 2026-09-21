@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { seedMockAccount } from "@/mocks/handlers";
 import { mockObjectId } from "@/mocks/catalogHandlers";
 import { seedMockProducts } from "@/mocks/productHandlers";
+import { seedMockSettings } from "@/mocks/settingsHandlers";
 import { chooseOption } from "@/test/dropdown";
 import { renderGatePage } from "@/test/gatePages";
 
@@ -43,6 +44,17 @@ describe("ProductsPage", () => {
     expect(within(wrench).getByText("Low stock")).toBeInTheDocument();
     const hammer = screen.getByText("Hammer").closest("tr") as HTMLElement;
     expect(within(hammer).getByText("Out of stock")).toBeInTheDocument();
+  });
+
+  it("badges and prices by the Settings threshold and currency", async () => {
+    signIn();
+    seedMockSettings({ lowStockThreshold: 3, currency: "EUR" });
+    seedMockProducts([{ title: "Wrench", sku: "WRE-1", quantity: 4, salePrice: 12.5 }]);
+    renderProducts();
+
+    const wrench = (await screen.findByText("Wrench")).closest("tr") as HTMLElement;
+    expect(within(wrench).getByText("In stock")).toBeInTheDocument();
+    expect(within(wrench).getByText("€12.50")).toBeInTheDocument();
   });
 
   it("sorts on the server when a column header is clicked, and marks aria-sort", async () => {

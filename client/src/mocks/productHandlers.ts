@@ -5,6 +5,7 @@ import type { MovementEntity, ProductListItem } from "@inventory/shared";
 
 import { mockCatalogName, mockObjectId } from "./catalogHandlers";
 import { errorBody, mockCurrentUser } from "./handlers";
+import { mockLowStockThreshold } from "./settingsHandlers";
 
 /**
  * `/products`, shaped by the /shared contract: filters, single-column sort, pagination with
@@ -13,7 +14,6 @@ import { errorBody, mockCurrentUser } from "./handlers";
  * for `/products/:id/movements`.
  */
 
-const LOW_STOCK_THRESHOLD = 10;
 let products: ProductListItem[] = [];
 let nextProductId = 1;
 let movements: MovementEntity[] = [];
@@ -123,8 +123,8 @@ const failure = (code: Parameters<typeof errorBody>[0], message: string, status:
 
 function stockMatches(quantity: number, status: string | undefined): boolean {
   if (status === "out_of_stock") return quantity === 0;
-  if (status === "low_stock") return quantity > 0 && quantity <= LOW_STOCK_THRESHOLD;
-  if (status === "in_stock") return quantity > LOW_STOCK_THRESHOLD;
+  if (status === "low_stock") return quantity > 0 && quantity <= mockLowStockThreshold();
+  if (status === "in_stock") return quantity > mockLowStockThreshold();
   return true;
 }
 
