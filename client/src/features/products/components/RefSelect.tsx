@@ -1,36 +1,35 @@
 import { Plus } from "lucide-react";
-import { forwardRef } from "react";
 
+import { Dropdown, type DropdownProps } from "@/components/Dropdown";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 
-interface RefSelectProps extends Omit<React.ComponentProps<"select">, "children"> {
+interface RefSelectProps extends Omit<DropdownProps, "options"> {
   options: { id: string; label: string }[];
   placeholder: string;
+  /** Offers the placeholder as a choice too, so a picked value can be cleared back to "". */
+  clearable?: boolean;
   /** Opens the shared inline-create dialog for this kind of record. */
   onCreate: () => void;
   createLabel: string;
 }
 
 /** A category or supplier picker with an inline "new" button beside it. */
-export const RefSelect = forwardRef<HTMLSelectElement, RefSelectProps>(function RefSelect(
-  { options, placeholder, onCreate, createLabel, ...props },
-  ref,
-) {
+export function RefSelect({ options, placeholder, clearable, onCreate, createLabel, ...props }: RefSelectProps) {
   return (
     <div className="flex gap-2">
-      <NativeSelect ref={ref} className="min-w-0 flex-1" {...props}>
-        <option value="">{placeholder}</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </NativeSelect>
+      <Dropdown
+        className="min-w-0 flex-1 sm:w-full"
+        placeholder={placeholder}
+        options={[
+          ...(clearable ? [{ value: "", label: placeholder }] : []),
+          ...options.map((option) => ({ value: option.id, label: option.label })),
+        ]}
+        {...props}
+      />
       <Button type="button" variant="outline" size="sm" onClick={onCreate}>
         <Plus />
         {createLabel}
       </Button>
     </div>
   );
-});
+}
