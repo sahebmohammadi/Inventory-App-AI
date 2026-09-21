@@ -1,7 +1,7 @@
 import type { MovementType } from "@inventory/shared";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/DatePicker";
 import { Dropdown } from "@/components/Dropdown";
 import { MOVEMENT_TYPE_LABEL, MOVEMENT_TYPES } from "@/lib/movementType";
 
@@ -66,11 +66,11 @@ export function MovementsToolbar({
         />
         <div className="flex items-center gap-1.5 text-sm">
           <label htmlFor="ledger-from">From</label>
-          <Input id="ledger-from" type="date" value={from ?? ""} max={to} onChange={(e) => onFromChange(e.target.value)} className="w-auto" />
+          <DatePicker id="ledger-from" aria-label="From" value={from} max={to} onValueChange={onFromChange} placeholder="Any day" clearable />
         </div>
         <div className="flex items-center gap-1.5 text-sm">
           <label htmlFor="ledger-to">To</label>
-          <Input id="ledger-to" type="date" value={to ?? ""} min={from} onChange={(e) => onToChange(e.target.value)} className="w-auto" />
+          <DatePicker id="ledger-to" aria-label="To" value={to} min={from} onValueChange={onToChange} placeholder="Any day" clearable />
         </div>
         {isFiltered && (
           <Button variant="outline" size="sm" onClick={onClear}>
