@@ -1,5 +1,13 @@
-import "dotenv/config";
+import { config } from "dotenv";
 import { z } from "zod";
+
+// .env.<NODE_ENV> wins; plain .env is an optional shared fallback. Tests reuse the development file.
+// dotenv never overrides a set var, so real environment variables (e.g. on Render) beat all of these.
+const mode = process.env.NODE_ENV ?? "development";
+config({
+  path: [`.env.${mode}`, ".env", ...(mode === "test" ? [".env.development"] : [])],
+  quiet: true,
+});
 
 /** dotenv parses an unset `KEY=` line as `""`, not undefined — treat both as absent. */
 const optionalString = () =>

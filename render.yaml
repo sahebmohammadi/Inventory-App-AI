@@ -1,0 +1,58 @@
+# Render Blueprint: one web service serving both the API and the built client (same origin,
+# which the SameSite=strict refresh cookie requires). The database is MongoDB Atlas, not Render.
+services:
+  - type: web
+    name: inventory-app
+    runtime: node
+    plan: free
+    # --include=dev: NODE_ENV=production would otherwise skip devDependencies, and both the
+    # client build (vite, tsc) and the server runtime (tsx) live there.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TELEGRAM_MODE
+        value: webhook
+      - key: MAIL_DRIVER
+        value: smtp
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: MAIL_FROM_NAME
+        value: Inventory Manager
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+
+      # Prompted for in the dashboard on first Blueprint creation.
+      - key: MONGODB_URI
+        sync: false
+      # All four are the service's own https://<name>.onrender.com URL. VITE_APP_URL is baked
+      # into the client at build time, so redeploy after changing it.
+      - key: APP_URL
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: VITE_APP_URL
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
+      # Not generateValue: Render generates base64, but Telegram's secret_token only accepts
+      # A-Z a-z 0-9 _ -. Use the hex value from `npm run secrets --workspace=server`.
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
