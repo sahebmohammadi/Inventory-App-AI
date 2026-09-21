@@ -1,5 +1,10 @@
-import type { MovementType, ProductListItem } from "@inventory/shared";
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  movementSchemas,
+  type MovementCreateInput,
+  type MovementType,
+  type ProductListItem,
+} from "@inventory/shared";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -15,18 +20,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorCodeOf } from "@/lib/api";
-import { MOVEMENT_TYPE_LABEL } from "@/lib/movementType";
+import { MOVEMENT_TYPE_LABEL, MOVEMENT_TYPES, signedDelta } from "@/lib/movementType";
 
 import { useRecordMovement } from "../hooks";
 import { onHandOf, productErrorMessage } from "../lib/productErrors";
+import { AdjustmentDirection, REASON_PLACEHOLDER, type Direction } from "./AdjustmentDirection";
+import { ChoiceGroup } from "./ChoiceGroup";
 
-type AdjustType = Extract<MovementType, "RECEIVE" | "SHIP">;
-
-const ADJUST_TYPES: readonly AdjustType[] = ["RECEIVE", "SHIP"];
-
-const TYPE_DONE: Record<AdjustType, string> = { RECEIVE: "Received", SHIP: "Shipped" };
-
-/** Mount only while open. Receive or ship a whole number of units, with an optional note. */
+/** Mount only while open. Receive, ship, or adjust a whole number of units. */
 export function AdjustStockDialog({
   product,
   onOpenChange,
@@ -35,15 +36,20 @@ export function AdjustStockDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const record = useRecordMovement();
-  const [type, setType] = useState<AdjustType>("RECEIVE");
+  const [type, setType] = useState<MovementType>("RECEIVE");
+  const [direction, setDirection] = useState<Direction>("DECREASE");
   const [quantityText, setQuantityText] = useState("");
   const [note, setNote] = useState("");
+  const [reason, setReason] = useState("");
   const [serverError, setServerError] = useState<string | null>(null);
   const [onHand, setOnHand] = useState(product.quantity);
 
+  const isAdjustment = type === "ADJUSTMENT";
   const quantity = Number(quantityText);
   const validQuantity = quantityText.trim() !== "" && Number.isInteger(quantity) && quantity > 0;
-  const resulting = validQuantity ? onHand + (type === "RECEIVE" ? quantity : -quantity) : onHand;
+  const adds = type === "RECEIVE" || (isAdjustment && direction === "INCREASE");
+  const delta = validQuantity ? (adds ? quantity : -quantity) : 0;
+  const resulting = onHand + delta;
   const belowZero = resulting < 0;
   const quantityError =
     quantityText.trim() !== "" && !validQuantity
@@ -52,43 +58,52 @@ export function AdjustStockDialog({
         ? `Only ${onHand} ${product.unit} on hand.`
         : null;
 
-  // Native radio keyboard behaviour: arrows move the selection and the focus together.
-  function onTypeKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (step === undefined) return;
-    event.preventDefault();
-    const index = (ADJUST_TYPES.indexOf(type) + step + ADJUST_TYPES.length) % ADJUST_TYPES.length;
-    setType(ADJUST_TYPES[index]!);
-    event.currentTarget.parentElement
-      ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-      [index]?.focus();
-  }
+  // RECEIVE/SHIP send a magnitude and let the type set the sign; an ADJUSTMENT sends it signed.
+  const input: MovementCreateInput = {
+    productId: product._id,
+    type,
+    quantity: isAdjustment ? delta : quantity,
+    ...(isAdjustment
+      ? { reason: reason.trim() }
+      : note.trim()
+        ? { note: note.trim() }
+        : {}),
+  };
+  // The shared schema owns the reason rule (required for ADJUSTMENT, 4–200 characters).
+  const reasonIssue = isAdjustment
+    ? movementSchemas.movementCreateSchema
+        .safeParse(input)
+        .error?.issues.find((issue) => issue.path[0] === "reason")
+    : undefined;
+  const reasonError = reason.trim() !== "" && reasonIssue ? "Use 4–200 characters." : null;
+  const canSubmit = validQuantity && !belowZero && !reasonIssue && !record.isPending;
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!validQuantity || belowZero) return;
+    if (!canSubmit) return;
     setServerError(null);
-    record.mutate(
-      { productId: product._id, type, quantity, ...(note.trim() ? { note: note.trim() } : {}) },
-      {
-        onSuccess: () => {
-          toast.success(`${TYPE_DONE[type]} ${quantity} ${product.unit} of “${product.title}”.`);
-          onOpenChange(false);
-        },
-        onError: (error) => {
-          const code = errorCodeOf(error);
-          const current = onHandOf(error);
-          if (code === "INSUFFICIENT_STOCK" && current !== undefined) {
-            setOnHand(current);
-            setServerError(`Not enough stock: only ${current} ${product.unit} on hand.`);
-          } else {
-            setServerError(
-              productErrorMessage(error, "Could not record the movement. Please try again."),
-            );
-          }
-        },
+    record.mutate(input, {
+      onSuccess: () => {
+        const amount = `${quantity} ${product.unit} of “${product.title}”`;
+        toast.success(
+          isAdjustment
+            ? `Adjusted “${product.title}” by ${signedDelta(delta)} ${product.unit}.`
+            : `${type === "RECEIVE" ? "Received" : "Shipped"} ${amount}.`,
+        );
+        onOpenChange(false);
       },
-    );
+      onError: (error) => {
+        const current = onHandOf(error);
+        if (errorCodeOf(error) === "INSUFFICIENT_STOCK" && current !== undefined) {
+          setOnHand(current);
+          setServerError(`Not enough stock: only ${current} ${product.unit} on hand.`);
+        } else {
+          setServerError(
+            productErrorMessage(error, "Could not record the movement. Please try again."),
+          );
+        }
+      },
+    });
   }
 
   return (
@@ -101,34 +116,16 @@ export function AdjustStockDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-          <div className="flex flex-col gap-1.5">
-            <span id="movement-type-label" className="text-sm font-medium">
-              Movement
-            </span>
-            <div
-              role="radiogroup"
-              aria-labelledby="movement-type-label"
-              className="grid grid-cols-2 gap-2"
-            >
-              {ADJUST_TYPES.map((option) => {
-                const selected = type === option;
-                return (
-                  <Button
-                    key={option}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    tabIndex={selected ? 0 : -1}
-                    variant={selected ? "default" : "outline"}
-                    onClick={() => setType(option)}
-                    onKeyDown={onTypeKeyDown}
-                  >
-                    {MOVEMENT_TYPE_LABEL[option]}
-                  </Button>
-                );
-              })}
-            </div>
-          </div>
+          <ChoiceGroup
+            labelId="movement-type-label"
+            label="Movement"
+            options={MOVEMENT_TYPES}
+            value={type}
+            labelOf={(option) => MOVEMENT_TYPE_LABEL[option]}
+            onChange={setType}
+          />
+
+          {isAdjustment && <AdjustmentDirection value={direction} onChange={setDirection} />}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="movement-quantity">Quantity ({product.unit})</Label>
@@ -148,16 +145,38 @@ export function AdjustStockDialog({
             )}
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="movement-note">Note (optional)</Label>
-            <Input
-              id="movement-note"
-              autoComplete="off"
-              maxLength={500}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </div>
+          {isAdjustment ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="movement-reason">Reason</Label>
+              <Input
+                id="movement-reason"
+                autoComplete="off"
+                maxLength={200}
+                placeholder={REASON_PLACEHOLDER[direction]}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                aria-required
+                aria-invalid={reasonError ? true : undefined}
+                aria-describedby={reasonError ? "movement-reason-error" : undefined}
+              />
+              {reasonError && (
+                <p id="movement-reason-error" role="alert" className="text-sm text-destructive">
+                  {reasonError}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="movement-note">Note (optional)</Label>
+              <Input
+                id="movement-note"
+                autoComplete="off"
+                maxLength={500}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </div>
+          )}
 
           <p className="text-sm" aria-live="polite">
             On hand after: <strong className="tabular-nums">{resulting}</strong> {product.unit}
@@ -174,7 +193,7 @@ export function AdjustStockDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={!validQuantity || belowZero || record.isPending}>
+            <Button type="submit" disabled={!canSubmit}>
               Record {MOVEMENT_TYPE_LABEL[type].toLowerCase()}
             </Button>
           </DialogFooter>

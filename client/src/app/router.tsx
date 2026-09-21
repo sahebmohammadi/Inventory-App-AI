@@ -19,7 +19,7 @@ import { ProductsPage } from "@/features/products/pages/ProductsPage";
 import { ProfilePage } from "@/features/profile/pages/ProfilePage";
 import { SettingsPage } from "@/features/settings/pages/SettingsPage";
 import { UsersPage } from "@/features/users/pages/UsersPage";
-import { APP_BASE } from "@/lib/appPaths";
+import { APP_BASE, APP_PATHS } from "@/lib/appPaths";
 import { setNavigator } from "@/lib/navigation";
 
 import { FullPageSkeleton } from "./guards/FullPageSkeleton";
@@ -30,6 +30,7 @@ import { AuthLayout } from "./shell/AuthLayout";
 import { DashboardIndexRedirect } from "./shell/dashboardIndex";
 import { NotFoundPage } from "./shell/NotFoundPage";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
+import { crumb } from "./shell/routeBreadcrumbs";
 
 /**
  * The whole route tree, grouped by who may see each page. Built from a `QueryClient` so the
@@ -73,6 +74,7 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
     {
       path: APP_BASE,
       element: <AppLayout />,
+      handle: crumb("Dashboard", APP_PATHS.dashboard),
       middleware: [requireSignedIn, requireNoGate, loadSettings],
       HydrateFallback: FullPageSkeleton,
       children: [
@@ -83,22 +85,27 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
         },
         {
           path: "products",
+          handle: crumb("Products"),
           element: <ProductsPage />,
         },
         {
           path: "categories",
+          handle: crumb("Categories"),
           element: <CategoriesPage />,
         },
         {
           path: "suppliers",
+          handle: crumb("Suppliers"),
           element: <SuppliersPage />,
         },
         {
           path: "movements",
+          handle: crumb("Stock Movements"),
           element: <MovementsPage />,
         },
         {
           path: "archived",
+          handle: crumb("Archived"),
           element: <ArchivedPage />,
         },
         {
@@ -107,11 +114,13 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
           children: [
             {
               path: "users",
+              handle: crumb("Users"),
               loader: requirePermission("users:manage"),
               element: <UsersPage />,
             },
             {
               path: "settings",
+              handle: crumb("Settings"),
               loader: requirePermission("settings:edit"),
               element: <SettingsPage />,
             },
@@ -119,17 +128,19 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
         },
         {
           path: "profile",
+          handle: crumb("Profile"),
           element: <ProfilePage />,
         },
-        { path: "*", element: <NotFoundPage /> },
+        { path: "*", element: <NotFoundPage />, handle: crumb("Page not found") },
       ],
     },
     {
       // Unknown addresses outside /app get the same guards and the signed-in 404.
       element: <AppLayout />,
+      handle: crumb("Dashboard", APP_PATHS.dashboard),
       middleware: [requireSignedIn, requireNoGate],
       HydrateFallback: FullPageSkeleton,
-      children: [{ path: "*", element: <NotFoundPage /> }],
+      children: [{ path: "*", element: <NotFoundPage />, handle: crumb("Page not found") }],
     },
   ];
 }

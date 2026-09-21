@@ -82,6 +82,58 @@ describe("adjust stock dialog", () => {
     await waitFor(() => expect(mockMovements()).toHaveLength(1));
     expect(mockMovements()[0]).toMatchObject({ type: "SHIP", delta: -3, quantityAfter: 1 });
   });
+
+  it("records a decrease adjustment only once a reason is given", async () => {
+    seedMockProducts([{ title: "Hammer", quantity: 4 }]);
+    renderProducts();
+    await user.click(within(await rowOf("Hammer")).getByRole("button", { name: "Adjust stock of Hammer" }));
+
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("radio", { name: "Adjustment" }));
+    expect(dialog.getByRole("radio", { name: "Decrease" })).toHaveAttribute("aria-checked", "true");
+    expect(dialog.getByRole("list", { name: "Decrease when stock is:" })).toHaveTextContent("Stolen or lost");
+    expect(dialog.queryByLabelText(/Note/)).not.toBeInTheDocument();
+
+    await user.type(dialog.getByLabelText(/Quantity/), "5");
+    expect(dialog.getByRole("alert")).toHaveTextContent("Only 4 PCS on hand.");
+    await user.clear(dialog.getByLabelText(/Quantity/));
+    await user.type(dialog.getByLabelText(/Quantity/), "2");
+
+    const submit = dialog.getByRole("button", { name: "Record adjustment" });
+    expect(submit).toBeDisabled();
+    await user.type(dialog.getByLabelText("Reason"), "Exp");
+    expect(dialog.getByRole("alert")).toHaveTextContent("Use 4–200 characters.");
+    expect(submit).toBeDisabled();
+
+    await user.type(dialog.getByLabelText("Reason"), "ired");
+    await user.click(submit);
+
+    await waitFor(() => expect(mockMovements()).toHaveLength(1));
+    expect(mockMovements()[0]).toMatchObject({
+      type: "ADJUSTMENT",
+      delta: -2,
+      quantityAfter: 2,
+      reason: "Expired",
+    });
+  });
+
+  it("records an increase adjustment as a positive delta", async () => {
+    seedMockProducts([{ title: "Hammer", quantity: 4 }]);
+    renderProducts();
+    await user.click(within(await rowOf("Hammer")).getByRole("button", { name: "Adjust stock of Hammer" }));
+
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("radio", { name: "Adjustment" }));
+    await user.click(dialog.getByRole("radio", { name: "Increase" }));
+    expect(dialog.getByRole("list", { name: "Increase when stock is:" })).toHaveTextContent("Returned by a customer");
+    await user.type(dialog.getByLabelText(/Quantity/), "3");
+    await user.type(dialog.getByLabelText("Reason"), "Found in back room");
+    expect(dialog.getByText("7")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Record adjustment" }));
+
+    await waitFor(() => expect(mockMovements()).toHaveLength(1));
+    expect(mockMovements()[0]).toMatchObject({ type: "ADJUSTMENT", delta: 3, quantityAfter: 7 });
+  });
 });
 
 describe("stock history dialog", () => {

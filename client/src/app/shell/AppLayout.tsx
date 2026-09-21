@@ -2,6 +2,7 @@ import { Link, Outlet } from "react-router";
 
 import { APP_PATHS } from "@/lib/appPaths";
 
+import { RouteBreadcrumbs } from "./routeBreadcrumbs";
 import { SidebarNav } from "./SidebarNav";
 import { Topbar } from "./Topbar";
 
@@ -23,6 +24,7 @@ export function AppLayout() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Topbar />
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 md:p-6">
+          <RouteBreadcrumbs className="mb-4" />
           <Outlet />
         </main>
       </div>
