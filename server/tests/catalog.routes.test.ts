@@ -30,7 +30,9 @@ afterAll(async () => {
   await mongoose.disconnect();
 });
 
-/** The Product model arrives in Task 4a; until then products are raw documents. */
+/** Raw documents: these tests only need a product's references, not a valid Product. */
+let skuCounter = 0;
+
 function products() {
   return mongoose.connection.collection("products");
 }
@@ -40,8 +42,10 @@ async function insertProduct(fields: {
   supplier?: mongoose.Types.ObjectId | null;
   archivedAt?: Date | null;
 }) {
+  skuCounter += 1;
   await products().insertOne({
     title: "Some product",
+    sku: `RAW-${skuCounter}`,
     category: fields.category ?? new mongoose.Types.ObjectId(),
     supplier: fields.supplier ?? null,
     archivedAt: fields.archivedAt ?? null,

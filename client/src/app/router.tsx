@@ -13,6 +13,9 @@ import { TelegramLinkConfirmPage } from "@/features/auth/pages/TelegramLinkConfi
 import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage";
 import { CategoriesPage } from "@/features/catalog/pages/CategoriesPage";
 import { SuppliersPage } from "@/features/catalog/pages/SuppliersPage";
+import { MovementsPage } from "@/features/movements/pages/MovementsPage";
+import { ArchivedPage } from "@/features/products/pages/ArchivedPage";
+import { ProductsPage } from "@/features/products/pages/ProductsPage";
 import { ProfilePage } from "@/features/profile/pages/ProfilePage";
 import { UsersPage } from "@/features/users/pages/UsersPage";
 import { APP_BASE } from "@/lib/appPaths";
@@ -79,7 +82,7 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
         },
         {
           path: "products",
-          element: <PlaceholderPage title="Products" note="Arrives with Task 4a." />,
+          element: <ProductsPage />,
         },
         {
           path: "categories",
@@ -91,11 +94,11 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
         },
         {
           path: "movements",
-          element: <PlaceholderPage title="Stock Movements" note="Arrives with Task 4c." />,
+          element: <MovementsPage />,
         },
         {
           path: "archived",
-          element: <PlaceholderPage title="Archived" note="Arrives with Task 4d." />,
+          element: <ArchivedPage />,
         },
         {
           // Each gated page names the Permission it needs, rather than sharing one "admins only".

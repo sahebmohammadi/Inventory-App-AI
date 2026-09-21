@@ -3,6 +3,7 @@
  * shape needs to change, change the schema; the type follows.
  */
 import { z } from "zod";
+import type { PageMeta } from "./envelope";
 import * as auth from "./schemas/auth";
 import * as users from "./schemas/users";
 import * as categories from "./schemas/categories";
@@ -63,14 +64,23 @@ export type Unit = z.infer<typeof products.unitSchema>;
 export type StockStatus = z.infer<typeof products.stockStatusSchema>;
 export type ProductCreateInput = z.infer<typeof products.productCreateSchema>;
 export type ProductUpdateInput = z.infer<typeof products.productUpdateSchema>;
+/** Parsed query (defaults applied). */
 export type ProductQuery = z.infer<typeof products.productQuerySchema>;
 export type BulkSupplierAssignInput = z.infer<typeof products.bulkSupplierAssignSchema>;
 export type Product = z.infer<typeof products.productEntitySchema>;
+export type ProductListItem = z.infer<typeof products.productListItemSchema>;
+export type ProductSort = z.infer<typeof products.productSortSchema>;
 
 export type MovementType = z.infer<typeof movements.movementTypeSchema>;
 export type MovementCreateInput = z.infer<typeof movements.movementCreateSchema>;
 export type MovementQuery = z.infer<typeof movements.movementQuerySchema>;
 export type StockMovement = z.infer<typeof movements.movementEntitySchema>;
+export type MovementEntity = StockMovement;
+export type MovementListResponse = z.infer<typeof movements.movementListResponseSchema>;
+export type MovementTotals = z.infer<typeof movements.movementTotalsSchema>;
+export type MovementAuthor = z.infer<typeof movements.movementAuthorSchema>;
+/** The ledger's envelope `meta`: the page plus the totals for the whole filter. */
+export type LedgerMeta = PageMeta & { totals: MovementTotals };
 
 export type SettingsPatchInput = z.infer<typeof settings.settingsPatchSchema>;
 export type Settings = z.infer<typeof settings.settingsEntitySchema>;

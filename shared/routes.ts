@@ -52,6 +52,7 @@ export const ROUTES = {
   },
   movements: {
     list: "/movements",
+    authors: "/movements/authors",
   },
   dashboard: {
     summary: "/dashboard/summary",

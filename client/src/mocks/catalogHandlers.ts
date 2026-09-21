@@ -59,6 +59,12 @@ const SUPPLIER_KIND: CatalogKind = {
 };
 
 let nextCatalogId = 1;
+
+/** A valid 24-hex ObjectId for the nth mock record of `label`, so ids pass the contract's `objectIdSchema`. */
+export function mockObjectId(label: "category" | "supplier" | "product" | "movement", n: number): string {
+  const prefix = { category: "c", supplier: "5", product: "b", movement: "d" }[label];
+  return prefix.repeat(12) + n.toString(16).padStart(12, "0");
+}
 const stores = new Map<CatalogKind, CatalogStore>();
 
 function nameKey(value: unknown): string {
@@ -82,7 +88,7 @@ function seed<T>(kind: CatalogKind, items: Seed<T>[]): T[] {
   const start = Date.UTC(2026, 0, 1);
   return items.map(({ productCount, ...fields }, index) => {
     const at = new Date(start + index * 60_000).toISOString();
-    const record: CatalogRecord = { ...fields, _id: `${kind.label}-${nextCatalogId++}`, createdAt: at, updatedAt: at };
+    const record: CatalogRecord = { ...fields, _id: mockObjectId(kind.label as "category" | "supplier", nextCatalogId++), createdAt: at, updatedAt: at };
     store.records.push(record);
     if (productCount) store.productCounts.set(record._id, productCount);
     return record as unknown as T;
@@ -97,6 +103,13 @@ export function seedMockCategories(items: Seed<Category>[]): Category[] {
 /** Test seam: replaces every supplier, oldest first; `productCount` stands in for products. */
 export function seedMockSuppliers(items: Seed<Supplier>[]): Supplier[] {
   return seed<Supplier>(SUPPLIER_KIND, items);
+}
+
+/** Lets the product mocks resolve a category or supplier id to its display name. */
+export function mockCatalogName(kind: "category" | "supplier", id: string): string | undefined {
+  const source = kind === "category" ? CATEGORY_KIND : SUPPLIER_KIND;
+  const record = storeFor(source).records.find((candidate) => candidate._id === id);
+  return record ? String(record[source.nameField]) : undefined;
 }
 
 function validationError(error: { flatten: () => unknown }) {
@@ -160,7 +173,7 @@ function catalogHandlers(kind: CatalogKind): HttpHandler[] {
       const input = parsed.data as Record<string, unknown>;
       if (isDuplicate(input[kind.nameField])) return duplicate();
       const now = new Date().toISOString();
-      const record: CatalogRecord = { ...withoutNulls(input), _id: `${kind.label}-${nextCatalogId++}`, createdAt: now, updatedAt: now };
+      const record: CatalogRecord = { ...withoutNulls(input), _id: mockObjectId(kind.label as "category" | "supplier", nextCatalogId++), createdAt: now, updatedAt: now };
       storeFor(kind).records.push(record);
       return HttpResponse.json({ data: record }, { status: 201 });
     }),

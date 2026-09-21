@@ -449,3 +449,114 @@ This change is purely additive.
 - `shared/types.ts`: `CategoryQuery`, `CategoryListItem`, `SupplierQuery`, `SupplierListItem`.
 
 **Applied**: 2026-09-19, approved by the user in the Task 2 session.
+
+---
+
+## 2026-09-21 — Reconcile response and query, populated `createdBy` (Task 4a)
+
+**Problem**: three gaps in `/shared` for the stock ledger.
+
+1. No schema or type for the `GET /admin/reconcile` response, and none for its `?fix=true`
+   query, so the route can't go through `validate()` (root CLAUDE.md rule 5).
+2. `movementEntitySchema.createdBy` is a plain string, but PRD §5 says it is populated
+   (`displayName`, `email`, `role`) in the history modal, the ledger and the recent-movements
+   feed. Nothing in 4a returns a movement over HTTP, but 4c and 4d will.
+3. `GET /admin/reconcile?fix=true` changes data behind a GET; anything that prefetches or
+   crawls the URL can trigger a repair. The route is fixed in `ROUTES.admin.reconcile` and the PRD.
+
+**Proposed change**:
+
+- Add `reconcileQuerySchema` (`fix`: boolean, default false, parsing `"true"`/`"false"`) and
+  `reconcileReportSchema` = `{ checked: int, mismatches: [{ productId, sku, quantity,
+  ledgerSum }], fixed?: int }`, plus `ReconcileQuery` and `ReconcileReport` in `shared/types.ts`.
+- Make `movementEntitySchema.createdBy` an object `{ _id, displayName, email, role }`.
+- Decide whether the repair should move to `POST /admin/reconcile`.
+
+**In the meantime**: `ReconcileReport` is declared in `server/src/services/stock.service.ts`, and
+the controller reads `req.query.fix === "true"` directly. The route stays `GET` as specified.
+No movement is returned over HTTP yet, so nothing is built against `createdBy`.
+
+---
+
+## 2026-09-21 — Product list rows, query and update strictness (Task 4b)
+
+**Problem**: four gaps in `shared/schemas/products.ts`.
+
+1. `productEntitySchema.category` / `.supplier` are bare ids, but the table shows both by name.
+2. `productQuerySchema.sort` was a free string and `order` had no default.
+3. `archived` was `z.coerce.boolean()`, and `Boolean("false")` is `true`, so `?archived=false` would have returned archived products.
+4. `productUpdateSchema` stripped unknown keys, so a `quantity` in PATCH succeeded silently; the PRD says both "ignored" and "rejected".
+
+**Change** (agreed in the Task 4b grilling session):
+
+- `productListItemSchema` = entity with `category: {_id, title}` and `supplier: {_id, name} | null`; `ProductListItem` type. Returned by list, detail, create, update, archive and restore.
+- `productSortSchema` = `title | salePrice | quantity | createdAt`; `sort` defaults `createdAt`, `order` defaults `desc`. `ProductSort` type.
+- `archived` is `"true" | "false"`, default `"false"`: active only, or archived only, never both.
+- `productUpdateSchema` is `.strict()` (a `quantity` key is a 400) and `imageUrl` is `.nullable()` so an image can be cleared.
+- `bulkSupplierAssignSchema.productIds` is capped at 100.
+
+**Applied**: 2026-09-21, authorised by the user in the Task 4b session.
+
+---
+
+## 2026-09-21 — Populated `createdBy` and movement responses (Task 4c)
+
+**Problem**: 4c is the first task to return movements over HTTP (`GET /products/:id/movements`,
+`POST /movements`, `GET /movements`), and `/shared` has no schema for what those return.
+
+1. `movementEntitySchema.createdBy` is a bare id, but PRD §5 says it is populated
+   (`displayName`, `email`, `role`) in the history modal, the ledger and the feed. This is the
+   open item 2 of the Task 4a entry above.
+2. No response schema for a page of movements, and no `MovementEntity` type.
+
+**Proposed change**:
+
+- `movementEntitySchema.createdBy` becomes `{ _id, displayName, email, role }`.
+- Add `movementListResponseSchema` = `{ items: MovementEntity[] } + PageMeta`, and export
+  `MovementEntity` and `MovementListResponse` from `shared/types.ts`.
+- `productMovementsQuerySchema` stays as is (merging it into `movementQuerySchema` is 4d's business).
+
+**In the meantime**: no code is written against the new shape. Server and client work for
+Task 4c is paused until this is applied.
+
+**Applied**: 2026-09-21, authorised by the user in the Task 4c session. `movementListResponseSchema`
+is the array of entities (the envelope's `meta` carries `PageMeta`, as every other list does).
+
+---
+
+## 2026-09-21 — Ledger totals, row value, authors list, archivedBy name (Task 4d)
+
+**Problem**: `/movements` and `/archived` need data the contract can't carry yet.
+
+1. PRD §7.11 / sub-PRD 04 §4 say `GET /movements` returns totals for the active filter (summary
+   strip). `movementListResponseSchema` is a bare array and `meta` is only `PageMeta`.
+2. The ledger's "value" column has no field. Money is computed on the server, never the client.
+3. The `user` filter needs a list of people, but the only user listing is `users:manage`-gated and
+   staff hold `inventory:view` on `/movements`.
+4. `/archived` shows who archived a product, but `productEntitySchema.archivedBy` is a bare id.
+
+**Proposed change** (agreed in the Task 4d grilling session):
+
+- `movementTotalsSchema` = `{ unitsIn, unitsOut, inboundValue, income }`. `unitsIn` = Σ positive
+  `delta` (RECEIVE and positive ADJUSTMENT); `unitsOut` = Σ |negative `delta`|; `inboundValue` =
+  RECEIVE only (`delta × unitCost`); `income` = SHIP only (`|delta| × unitPrice`). Computed over the
+  whole filter, returned in the envelope `meta` beside `PageMeta`. Export `MovementTotals`;
+  extend `PageMeta`/envelope typing accordingly.
+- `movementEntitySchema.value: number` — RECEIVE `delta × unitCost`, SHIP `|delta| × unitPrice`,
+  ADJUSTMENT signed `delta × unitCost`, from the price snapshots, rounded by the shared formatter.
+- `ROUTES.movements.authors = "/movements/authors"` (`inventory:view`), returning
+  `movementAuthorSchema[]` = `{ _id, displayName }` of Accounts that wrote at least one Movement.
+  Export `MovementAuthor`.
+- `productEntitySchema.archivedBy` becomes `{ _id, displayName } | null` in
+  `productListItemSchema`, for every product endpoint.
+
+**In the meantime**: no code is written against the new shapes. Server, client and the archive
+seed for Task 4d are paused until this is applied.
+
+**Applied**: 2026-09-21, authorised by the user in the Task 4d session. `LedgerMeta` (`PageMeta & { totals }`)
+is exported from `shared/types.ts`; `productListItemSchema` omits and redeclares `archivedBy`.
+
+**Addendum (Task 4d, applied 2026-09-21, authorised by the user)**: the ledger's "product + SKU"
+column had no data — `movementEntitySchema.product` is a bare id. Added
+`movementEntitySchema.productRef = { _id, title, sku }` and kept `product` as the id, so existing
+readers are untouched. The server populates it on every movement it returns.

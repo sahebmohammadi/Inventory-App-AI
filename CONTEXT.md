@@ -99,3 +99,33 @@ _Avoid_: Vendor, distributor
 **In use**:
 A Category or Supplier that any product refers to, archived products included. It can't be deleted until those products move elsewhere.
 _Avoid_: Linked, referenced, has products
+
+## Stock
+
+**Movement**:
+One entry in the ledger: stock received, shipped or adjusted for one product, by one Account, at one moment. A Movement is never edited or removed; a mistake is corrected by another Movement.
+_Avoid_: Transaction, stock change, update
+
+**Ledger**:
+Every Movement, in order. It is the only source of truth for how much of a product there is.
+_Avoid_: History, log, audit trail
+
+**On-hand**:
+How many units of a product there are right now. It always equals the sum of that product's Movements, and is never set directly, not even by an Admin.
+_Avoid_: Stock level, inventory count, balance
+
+**Opening balance**:
+The RECEIVE Movement that gives a new product its starting stock. A product never starts with a quantity of its own.
+_Avoid_: Initial stock, starting quantity
+
+**Reconcile**:
+Comparing each product's On-hand with the sum of its Movements. When they differ, the Ledger is right and On-hand is corrected to match it.
+_Avoid_: Recount, audit, sync
+
+**Archived product**:
+A product taken out of everyday use by an Admin. It keeps its history and its place as a Category and Supplier reference, disappears from the product list, and accepts no new Movements or edits until restored.
+_Avoid_: Deleted product, inactive product
+
+**Opening quantity**:
+What a person types when adding a product to say how many units they already hold. It is not stored on the product: it becomes the product's Opening balance, a RECEIVE Movement in the creator's name.
+_Avoid_: Initial quantity, starting stock

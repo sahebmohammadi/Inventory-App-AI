@@ -103,25 +103,25 @@ Sub-PRD: `02`. Depends on `01`.
 
 Sub-PRD: `04`. Depends on `01` + `03`. Highest risk — get the integrity rules right first.
 
-- [ ] **Task 4a — Product/StockMovement models + `recordMovement()`**
+- [x] **Task 4a — Product/StockMovement models + `recordMovement()`**
   - Server: `Product` + `StockMovement` models, `recordMovement()` service (atomicity
     guard, no-negative-stock, price snapshots), `/admin/reconcile`.
   - Seed: ~60 products (several `supplier: null`) referencing Task 2's categories/
     suppliers, each given an opening-balance RECEIVE via `recordMovement()` itself.
 
-- [ ] **Task 4b — Product list & form**
+- [x] **Task 4b — Product list & form**
   - Server: `/products` CRUD (filter/sort/paginate, bulk-supplier-assign,
     archive/restore).
   - Client: `/products` table (TanStack Table, server-driven), product form (inline
     category/supplier create).
   - Seed: none new — Task 4a's products populate this.
 
-- [ ] **Task 4c — Movement-writing UI**
+- [x] **Task 4c — Movement-writing UI**
   - Client: inline stepper (debounced/coalesced), adjust-stock modal, stock-history modal.
   - Seed: ~400 additional movements over 90 days, attributed across seeded users, via
     `recordMovement()`.
 
-- [ ] **Task 4d — Ledger & archive pages**
+- [x] **Task 4d — Ledger & archive pages**
   - Client: `/movements` read-only ledger, `/archived` page.
   - Seed: archive 1-2 seeded products (`archivedBy` set).
 

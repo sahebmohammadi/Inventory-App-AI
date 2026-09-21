@@ -1,4 +1,10 @@
-import type { AccountStatus, CategoryCreateInput, Role, SupplierCreateInput } from "@inventory/shared";
+import type {
+  AccountStatus,
+  CategoryCreateInput,
+  Role,
+  SupplierCreateInput,
+  Unit,
+} from "@inventory/shared";
 
 /**
  * Shared plaintext password for every seed user with a password credential — hashed at
@@ -450,4 +456,146 @@ export const SEED_SUPPLIERS: SupplierCreateInput[] = [
     address: "Calle Mayor 51, 28013 Madrid",
     notes: "Licensed sale only. Excise paperwork per shipment.",
   },
+];
+
+export interface SeedProductDef {
+  title: string;
+  sku: string;
+  /** Title of one of the first six SEED_CATEGORIES. */
+  category: string;
+  /** Name of one of the first eight SEED_SUPPLIERS, or `null` for Unassigned. */
+  supplier: string | null;
+  unit: Unit;
+  costPrice: number;
+  salePrice: number;
+  withImage: boolean;
+  /** Written as a RECEIVE by the seed; 0 means the product starts with no movement at all. */
+  openingQuantity: number;
+}
+
+type ProductRow = [
+  title: string,
+  sku: string,
+  supplier: string | null,
+  unit: Unit,
+  cost: number,
+  sale: number,
+  opening: number,
+];
+
+const NORTHWIND = "Northwind Traders";
+const BLUE_RIDGE = "Blue Ridge Dairy Co.";
+const GOLDEN_CRUST = "Golden Crust Bakery";
+const CRUNCHTIME = "Crunchtime Snacks Ltd";
+const EVERGREEN = "Evergreen Household Supply";
+const PURECARE = "PureCare Distributors";
+const SUMMIT = "Summit Beverage Group";
+const HARBOR = "Harbor Wholesale";
+
+/*
+ * Opening quantities are chosen for the filters Task 4b builds: several sit at 0 (out of
+ * stock), a run at 1-9 and a few at exactly 10 (either side of the default low-stock threshold),
+ * and the rest are comfortably in stock. Rows with `null` supplier are the Unassigned ones.
+ */
+const BEVERAGES: ProductRow[] = [
+  ["Sparkling Water 500ml", "BEV-001", SUMMIT, "PCS", 0.35, 0.9, 240],
+  ["Still Water 1.5L", "BEV-002", SUMMIT, "PCS", 0.3, 0.8, 180],
+  ["Orange Juice 1L", "BEV-003", SUMMIT, "L", 1.2, 2.49, 64],
+  ["Apple Juice 1L", "BEV-004", SUMMIT, "L", 1.1, 2.29, 10],
+  ["Cola 330ml Can", "BEV-005", HARBOR, "PCS", 0.4, 1.1, 320],
+  ["Lemonade 2L", "BEV-006", HARBOR, "PCS", 0.85, 1.79, 7],
+  ["Ginger Beer 330ml", "BEV-007", null, "PCS", 0.55, 1.35, 0],
+  ["Iced Tea Peach 500ml", "BEV-008", SUMMIT, "PCS", 0.7, 1.6, 48],
+  ["Energy Drink 250ml", "BEV-009", HARBOR, "PCS", 0.95, 2.2, 3],
+  ["Coconut Water 1L", "BEV-010", null, "L", 1.8, 3.6, 22],
+];
+
+const SNACKS: ProductRow[] = [
+  ["Salted Crisps 150g", "SNK-001", CRUNCHTIME, "PACK", 0.6, 1.49, 120],
+  ["Cheese Puffs 100g", "SNK-002", CRUNCHTIME, "PACK", 0.5, 1.29, 85],
+  ["Roasted Peanuts 250g", "SNK-003", CRUNCHTIME, "PACK", 1.1, 2.49, 10],
+  ["Mixed Nuts 500g", "SNK-004", CRUNCHTIME, "PACK", 3.4, 6.99, 30],
+  ["Oat Biscuits 300g", "SNK-005", NORTHWIND, "PACK", 0.9, 1.99, 56],
+  ["Chocolate Digestives 400g", "SNK-006", NORTHWIND, "PACK", 1.05, 2.29, 4],
+  ["Rice Cakes 120g", "SNK-007", null, "PACK", 0.75, 1.75, 0],
+  ["Popcorn Sea Salt 90g", "SNK-008", CRUNCHTIME, "PACK", 0.65, 1.55, 200],
+  ["Pretzels 200g", "SNK-009", null, "PACK", 0.8, 1.85, 18],
+  ["Trail Mix 300g", "SNK-010", CRUNCHTIME, "PACK", 2.1, 4.49, 9],
+];
+
+const DAIRY: ProductRow[] = [
+  ["Whole Milk 1L", "DAI-001", BLUE_RIDGE, "L", 0.7, 1.29, 150],
+  ["Semi-Skimmed Milk 2L", "DAI-002", BLUE_RIDGE, "L", 1.2, 2.1, 96],
+  ["Salted Butter 250g", "DAI-003", BLUE_RIDGE, "PACK", 1.6, 2.99, 40],
+  ["Mature Cheddar 400g", "DAI-004", BLUE_RIDGE, "PACK", 2.9, 5.49, 10],
+  ["Greek Yoghurt 500g", "DAI-005", BLUE_RIDGE, "PACK", 1.1, 2.29, 34],
+  ["Mozzarella 250g", "DAI-006", null, "PACK", 1.3, 2.69, 5],
+  ["Double Cream 300ml", "DAI-007", BLUE_RIDGE, "PACK", 1.0, 1.99, 0],
+  ["Cream Cheese 200g", "DAI-008", BLUE_RIDGE, "PACK", 1.15, 2.39, 27],
+  ["Free-Range Eggs x12", "DAI-009", NORTHWIND, "BOX", 1.8, 3.29, 60],
+  ["Oat Milk 1L", "DAI-010", NORTHWIND, "L", 1.05, 2.19, 2],
+];
+
+const BAKERY: ProductRow[] = [
+  ["White Sliced Loaf 800g", "BAK-001", GOLDEN_CRUST, "PCS", 0.8, 1.6, 45],
+  ["Wholemeal Loaf 800g", "BAK-002", GOLDEN_CRUST, "PCS", 0.9, 1.75, 38],
+  ["Sourdough Boule", "BAK-003", GOLDEN_CRUST, "PCS", 1.8, 3.9, 12],
+  ["Bread Rolls x6", "BAK-004", GOLDEN_CRUST, "PACK", 0.85, 1.7, 70],
+  ["Butter Croissant", "BAK-005", GOLDEN_CRUST, "PCS", 0.45, 1.25, 10],
+  ["Pain au Chocolat", "BAK-006", GOLDEN_CRUST, "PCS", 0.5, 1.4, 8],
+  ["Bagels x4", "BAK-007", null, "PACK", 1.0, 2.2, 0],
+  ["Cinnamon Swirl", "BAK-008", GOLDEN_CRUST, "PCS", 0.7, 1.8, 24],
+  ["Ciabatta", "BAK-009", GOLDEN_CRUST, "PCS", 0.95, 2.1, 16],
+  ["Pitta Bread x6", "BAK-010", null, "PACK", 0.6, 1.3, 1],
+];
+
+const HOUSEHOLD: ProductRow[] = [
+  ["Kitchen Roll x2", "HOU-001", EVERGREEN, "PACK", 1.4, 2.79, 90],
+  ["Toilet Tissue x9", "HOU-002", EVERGREEN, "PACK", 2.6, 4.99, 130],
+  ["Bin Bags 50L x20", "HOU-003", EVERGREEN, "PACK", 1.1, 2.29, 75],
+  ["Washing-Up Liquid 500ml", "HOU-004", EVERGREEN, "PCS", 0.7, 1.59, 60],
+  ["Multi-Surface Cleaner 750ml", "HOU-005", EVERGREEN, "PCS", 1.0, 2.49, 10],
+  ["Sponge Scourers x5", "HOU-006", EVERGREEN, "PACK", 0.55, 1.39, 6],
+  ["Aluminium Foil 10m", "HOU-007", NORTHWIND, "PCS", 1.2, 2.5, 33],
+  ["Dishwasher Tablets x30", "HOU-008", null, "BOX", 3.5, 6.99, 0],
+  ["Bleach 1L", "HOU-009", EVERGREEN, "L", 0.6, 1.29, 52],
+  ["Light Bulb E27 LED", "HOU-010", null, "PCS", 1.3, 3.2, 14],
+];
+
+const PERSONAL_CARE: ProductRow[] = [
+  ["Bar Soap x4", "PER-001", PURECARE, "PACK", 1.1, 2.49, 110],
+  ["Shampoo 400ml", "PER-002", PURECARE, "PCS", 1.6, 3.79, 42],
+  ["Conditioner 400ml", "PER-003", PURECARE, "PCS", 1.6, 3.79, 10],
+  ["Toothpaste 100ml", "PER-004", PURECARE, "PCS", 0.9, 2.2, 88],
+  ["Toothbrush Medium", "PER-005", PURECARE, "PCS", 0.5, 1.6, 5],
+  ["Hand Wash 300ml", "PER-006", PURECARE, "PCS", 0.8, 1.99, 66],
+  ["Deodorant Roll-On 50ml", "PER-007", PURECARE, "PCS", 1.2, 2.99, 0],
+  ["Shower Gel 250ml", "PER-008", HARBOR, "PCS", 1.0, 2.5, 29],
+  ["Cotton Buds x200", "PER-009", null, "PACK", 0.4, 1.1, 150],
+  ["Razors x5", "PER-010", null, "PACK", 2.2, 4.99, 8],
+];
+
+function toDefs(category: string, rows: ProductRow[]): SeedProductDef[] {
+  return rows.map(([title, sku, supplier, unit, costPrice, salePrice, openingQuantity], index) => ({
+    title,
+    sku,
+    category,
+    supplier,
+    unit,
+    costPrice,
+    salePrice,
+    // Every third product has no image, so the table's placeholder gets exercised.
+    withImage: index % 3 !== 2,
+    openingQuantity,
+  }));
+}
+
+/** Task 4a — 60 products across the first six categories, each with an opening balance. */
+export const SEED_PRODUCTS: SeedProductDef[] = [
+  ...toDefs("Beverages", BEVERAGES),
+  ...toDefs("Snacks", SNACKS),
+  ...toDefs("Dairy", DAIRY),
+  ...toDefs("Bakery", BAKERY),
+  ...toDefs("Household", HOUSEHOLD),
+  ...toDefs("Personal Care", PERSONAL_CARE),
 ];
