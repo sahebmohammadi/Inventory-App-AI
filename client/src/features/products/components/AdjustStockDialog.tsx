@@ -1,5 +1,5 @@
 import type { MovementType, ProductListItem } from "@inventory/shared";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorCodeOf } from "@/lib/api";
+import { MOVEMENT_TYPE_LABEL } from "@/lib/movementType";
 
 import { useRecordMovement } from "../hooks";
-import { onHandOf } from "../lib/stockErrors";
+import { onHandOf, productErrorMessage } from "../lib/productErrors";
 
 type AdjustType = Extract<MovementType, "RECEIVE" | "SHIP">;
 
-const TYPE_LABEL: Record<AdjustType, string> = { RECEIVE: "Receive", SHIP: "Ship" };
+const ADJUST_TYPES: readonly AdjustType[] = ["RECEIVE", "SHIP"];
+
 const TYPE_DONE: Record<AdjustType, string> = { RECEIVE: "Received", SHIP: "Shipped" };
 
 /** Mount only while open. Receive or ship a whole number of units, with an optional note. */
@@ -50,6 +52,18 @@ export function AdjustStockDialog({
         ? `Only ${onHand} ${product.unit} on hand.`
         : null;
 
+  // Native radio keyboard behaviour: arrows move the selection and the focus together.
+  function onTypeKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const index = (ADJUST_TYPES.indexOf(type) + step + ADJUST_TYPES.length) % ADJUST_TYPES.length;
+    setType(ADJUST_TYPES[index]!);
+    event.currentTarget.parentElement
+      ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+      [index]?.focus();
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!validQuantity || belowZero) return;
@@ -67,10 +81,10 @@ export function AdjustStockDialog({
           if (code === "INSUFFICIENT_STOCK" && current !== undefined) {
             setOnHand(current);
             setServerError(`Not enough stock: only ${current} ${product.unit} on hand.`);
-          } else if (code === "PRODUCT_ARCHIVED") {
-            setServerError("This product is archived and can't take new movements.");
           } else {
-            setServerError("Could not record the movement. Please try again.");
+            setServerError(
+              productErrorMessage(error, "Could not record the movement. Please try again."),
+            );
           }
         },
       },
@@ -87,21 +101,34 @@ export function AdjustStockDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-          <fieldset className="flex gap-4">
-            <legend className="mb-1 text-sm font-medium">Movement</legend>
-            {(["RECEIVE", "SHIP"] as const).map((option) => (
-              <label key={option} className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="movement-type"
-                  value={option}
-                  checked={type === option}
-                  onChange={() => setType(option)}
-                />
-                {TYPE_LABEL[option]}
-              </label>
-            ))}
-          </fieldset>
+          <div className="flex flex-col gap-1.5">
+            <span id="movement-type-label" className="text-sm font-medium">
+              Movement
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby="movement-type-label"
+              className="grid grid-cols-2 gap-2"
+            >
+              {ADJUST_TYPES.map((option) => {
+                const selected = type === option;
+                return (
+                  <Button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    tabIndex={selected ? 0 : -1}
+                    variant={selected ? "default" : "outline"}
+                    onClick={() => setType(option)}
+                    onKeyDown={onTypeKeyDown}
+                  >
+                    {MOVEMENT_TYPE_LABEL[option]}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="movement-quantity">Quantity ({product.unit})</Label>
@@ -148,7 +175,7 @@ export function AdjustStockDialog({
               </Button>
             </DialogClose>
             <Button type="submit" disabled={!validQuantity || belowZero || record.isPending}>
-              Record {TYPE_LABEL[type].toLowerCase()}
+              Record {MOVEMENT_TYPE_LABEL[type].toLowerCase()}
             </Button>
           </DialogFooter>
         </form>

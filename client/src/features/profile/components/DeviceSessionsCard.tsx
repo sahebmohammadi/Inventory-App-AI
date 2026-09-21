@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDeviceSessions, useSignOutEverywhere } from "../hooks";
 import { relativeTime } from "../lib/relativeTime";
 import { userAgentLabel } from "../lib/userAgentLabel";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 /** Active Device sessions, and Sign out everywhere (this browser included). */
 export function DeviceSessionsCard() {

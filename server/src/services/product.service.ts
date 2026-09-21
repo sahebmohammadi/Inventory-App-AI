@@ -24,12 +24,15 @@ interface Named {
   displayName?: string;
 }
 
+/** The references a `ProductListItem` names, loaded with only the field it shows. */
+const PRODUCT_POPULATE = [
+  { path: "category", select: "title" },
+  { path: "supplier", select: "name" },
+  { path: "archivedBy", select: "displayName" },
+];
+
 async function populated(doc: ProductDoc): Promise<ProductDoc> {
-  return doc.populate([
-    { path: "category", select: "title" },
-    { path: "supplier", select: "name" },
-    { path: "archivedBy", select: "displayName" },
-  ]);
+  return doc.populate(PRODUCT_POPULATE);
 }
 
 function toListItem(doc: ProductDoc): ProductListItem {
@@ -111,11 +114,7 @@ export async function listProducts(
     // Titles sort like a human reads them, not by byte order.
     ...(query.sort === "title" ? { collation: { locale: "en", strength: 2 } } : {}),
   });
-  await Product.populate(docs, [
-    { path: "category", select: "title" },
-    { path: "supplier", select: "name" },
-    { path: "archivedBy", select: "displayName" },
-  ]);
+  await Product.populate(docs, PRODUCT_POPULATE);
   return { items: docs.map(toListItem), meta };
 }
 

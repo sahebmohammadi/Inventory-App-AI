@@ -1,8 +1,9 @@
+import { ListBody, PageHeader } from "@/components/ListPage";
+import { clearFiltersAction, ListEmpty, ListSkeleton } from "@/components/ListStates";
 import { Pagination } from "@/components/Pagination";
 import { SM_BREAKPOINT, useMediaQuery } from "@/lib/useMediaQuery";
 
 import { UserCardList } from "../components/UserCardList";
-import { UsersLoadError, UsersEmpty, UsersSkeleton } from "../components/UsersListStates";
 import { UsersTable } from "../components/UsersTable";
 import { UsersToolbar } from "../components/UsersToolbar";
 import { useUserListParams, useUsers } from "../hooks";
@@ -13,34 +14,12 @@ export function UsersPage() {
   const usersQuery = useUsers(listParams.query);
   const isWide = useMediaQuery(SM_BREAKPOINT);
 
-  let body: React.ReactNode;
-  if (usersQuery.isPending) {
-    body = <UsersSkeleton />;
-  } else if (usersQuery.isError) {
-    body = <UsersLoadError onRetry={() => void usersQuery.refetch()} />;
-  } else if (usersQuery.data.users.length === 0) {
-    body = <UsersEmpty isFiltered={listParams.isFiltered} onClearFilters={listParams.clearFilters} />;
-  } else {
-    body = (
-      <div className="flex flex-col gap-4" aria-busy={usersQuery.isPlaceholderData || undefined}>
-        {isWide ? (
-          <UsersTable users={usersQuery.data.users} />
-        ) : (
-          <UserCardList users={usersQuery.data.users} />
-        )}
-        <Pagination meta={usersQuery.data.meta} onPageChange={listParams.setPage} />
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Users</h1>
-        <p className="text-sm text-muted-foreground">
-          Approve who gets in, set what they can do, and fix the ways they sign in.
-        </p>
-      </div>
+      <PageHeader
+        title="Users"
+        description="Approve who gets in, set what they can do, and fix the ways they sign in."
+      />
       <UsersToolbar
         search={listParams.search}
         status={listParams.status}
@@ -53,7 +32,26 @@ export function UsersPage() {
         onVerifiedChange={listParams.setVerified}
         onSortPresetChange={listParams.setSortPreset}
       />
-      {body}
+      <ListBody
+        query={usersQuery}
+        what="users"
+        skeleton={<ListSkeleton label="Loading users" itemClassName="h-14 w-full rounded-lg" />}
+        isEmpty={(page) => page.users.length === 0}
+        // With no filters there is always at least the signed-in admin, so the only empty is a filtered one.
+        empty={
+          <ListEmpty
+            message={listParams.isFiltered ? "No users match these filters." : "No users yet."}
+            action={clearFiltersAction(listParams.isFiltered, listParams.clearFilters)}
+          />
+        }
+      >
+        {(page) => (
+          <>
+            {isWide ? <UsersTable users={page.users} /> : <UserCardList users={page.users} />}
+            <Pagination meta={page.meta} onPageChange={listParams.setPage} />
+          </>
+        )}
+      </ListBody>
     </div>
   );
 }

@@ -1,17 +1,17 @@
 import type { ProductListItem } from "@inventory/shared";
-import { Archive, History, Pencil, SlidersHorizontal } from "lucide-react";
+import { Archive, Pencil, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { useCan } from "@/features/auth/hooks";
-import { ConfirmDialog } from "@/features/profile/components/ConfirmDialog";
-import { errorCodeOf } from "@/lib/api";
 
 import { useArchiveProduct } from "../hooks";
+import { productErrorMessage } from "../lib/productErrors";
 import { AdjustStockDialog } from "./AdjustStockDialog";
 import { ProductFormDialog } from "./ProductFormDialog";
-import { StockHistoryDialog } from "./StockHistoryDialog";
+import { StockHistoryButton } from "./StockHistoryButton";
 
 /** Edit for anyone who may edit; Archive only where the permission map allows it. */
 export function ProductRowActions({ product }: { product: ProductListItem }) {
@@ -21,38 +21,40 @@ export function ProductRowActions({ product }: { product: ProductListItem }) {
   const archive = useArchiveProduct();
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
-  const [viewingHistory, setViewingHistory] = useState(false);
 
   function onArchive() {
     archive.mutate(product._id, {
       onSuccess: () => toast.success(`“${product.title}” archived.`),
       onError: (error) =>
-        toast.error(
-          errorCodeOf(error) === "NOT_FOUND"
-            ? "This product no longer exists."
-            : "Could not archive the product. Please try again.",
-        ),
+        toast.error(productErrorMessage(error, "Could not archive the product. Please try again.")),
     });
   }
 
   return (
     <div className="flex justify-end gap-1">
       {canEdit && (
-        <Button variant="ghost" size="sm" aria-label={`Edit ${product.title}`} onClick={() => setEditing(true)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Edit ${product.title}`}
+          onClick={() => setEditing(true)}
+        >
           <Pencil />
           Edit
         </Button>
       )}
       {canRecord && (
-        <Button variant="ghost" size="sm" aria-label={`Adjust stock of ${product.title}`} onClick={() => setAdjusting(true)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Adjust stock of ${product.title}`}
+          onClick={() => setAdjusting(true)}
+        >
           <SlidersHorizontal />
           Adjust stock
         </Button>
       )}
-      <Button variant="ghost" size="sm" aria-label={`Stock history of ${product.title}`} onClick={() => setViewingHistory(true)}>
-        <History />
-        History
-      </Button>
+      <StockHistoryButton product={product} />
       {canArchive && (
         <ConfirmDialog
           trigger={
@@ -69,9 +71,6 @@ export function ProductRowActions({ product }: { product: ProductListItem }) {
       )}
       {editing && <ProductFormDialog product={product} onOpenChange={setEditing} />}
       {adjusting && <AdjustStockDialog product={product} onOpenChange={setAdjusting} />}
-      {viewingHistory && (
-        <StockHistoryDialog productId={product._id} productTitle={product.title} onOpenChange={setViewingHistory} />
-      )}
     </div>
   );
 }

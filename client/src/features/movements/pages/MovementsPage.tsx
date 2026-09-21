@@ -1,6 +1,6 @@
+import { ListBody, PageHeader } from "@/components/ListPage";
+import { clearFiltersAction, ListEmpty } from "@/components/ListStates";
 import { Pagination } from "@/components/Pagination";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 
 import { LedgerSummary } from "../components/LedgerSummary";
 import { LedgerTable } from "../components/LedgerTable";
@@ -12,55 +12,12 @@ export function MovementsPage() {
   const params = useMovementListParams();
   const ledger = useMovements(params.query, { enabled: !params.rangeError });
 
-  let body: React.ReactNode;
-  if (params.rangeError) {
-    body = null;
-  } else if (ledger.isPending) {
-    body = (
-      <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading movements">
-        {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} className="h-12 w-full" />
-        ))}
-      </div>
-    );
-  } else if (ledger.isError) {
-    body = (
-      <div role="alert" className="flex flex-col items-start gap-2 rounded-xl border p-4">
-        <p className="text-sm">Could not load movements.</p>
-        <Button variant="outline" size="sm" onClick={() => void ledger.refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
-  } else {
-    body = (
-      <div className="flex flex-col gap-4" aria-busy={ledger.isPlaceholderData || undefined}>
-        <LedgerSummary totals={ledger.data.meta.totals} />
-        {ledger.data.items.length === 0 ? (
-          <div className="flex flex-col items-start gap-2 rounded-xl border p-6">
-            <p className="text-sm">{params.isFiltered ? "No movements match these filters." : "No movements yet."}</p>
-            {params.isFiltered && (
-              <Button variant="outline" size="sm" onClick={params.clearFilters}>
-                Clear filters
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            <LedgerTable movements={ledger.data.items} />
-            <Pagination meta={ledger.data.meta} onPageChange={params.setPage} />
-          </>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Stock Movements</h1>
-        <p className="text-sm text-muted-foreground">Every receipt, shipment and adjustment, and who made it.</p>
-      </div>
+      <PageHeader
+        title="Stock Movements"
+        description="Every receipt, shipment and adjustment, and who made it."
+      />
       <MovementsToolbar
         product={params.product}
         type={params.type}
@@ -76,7 +33,30 @@ export function MovementsPage() {
         onToChange={params.setTo}
         onClear={params.clearFilters}
       />
-      {body}
+      {/* A backwards range sends no request; the toolbar says why. */}
+      {!params.rangeError && (
+        <ListBody query={ledger} what="movements">
+          {({ items, meta }) => (
+            // The totals stay on screen when the page is empty: they describe the whole filter.
+            <>
+              <LedgerSummary totals={meta.totals} />
+              {items.length === 0 ? (
+                <ListEmpty
+                  message={
+                    params.isFiltered ? "No movements match these filters." : "No movements yet."
+                  }
+                  action={clearFiltersAction(params.isFiltered, params.clearFilters)}
+                />
+              ) : (
+                <>
+                  <LedgerTable movements={items} caption="Stock movements" />
+                  <Pagination meta={meta} onPageChange={params.setPage} />
+                </>
+              )}
+            </>
+          )}
+        </ListBody>
+      )}
     </div>
   );
 }

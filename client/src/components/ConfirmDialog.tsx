@@ -18,10 +18,19 @@ interface ConfirmDialogProps {
   description: string;
   confirmLabel: string;
   onConfirm: () => void;
+  /** False for a confirmation that undoes nothing, like a restore. */
+  destructive?: boolean;
 }
 
-/** A destructive action's "are you sure?" step (client/CLAUDE.md: destructive actions use AlertDialog). */
-export function ConfirmDialog({ trigger, title, description, confirmLabel, onConfirm }: ConfirmDialogProps) {
+/** An action's "are you sure?" step (client/CLAUDE.md: destructive actions use AlertDialog). */
+export function ConfirmDialog({
+  trigger,
+  title,
+  description,
+  confirmLabel,
+  onConfirm,
+  destructive = true,
+}: ConfirmDialogProps) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
@@ -32,7 +41,10 @@ export function ConfirmDialog({ trigger, title, description, confirmLabel, onCon
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={onConfirm}>
+          <AlertDialogAction
+            className={buttonVariants({ variant: destructive ? "destructive" : "default" })}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

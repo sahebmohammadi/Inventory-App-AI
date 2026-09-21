@@ -1,13 +1,11 @@
-import { Plus, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 
+import { SearchInput } from "@/components/SearchInput";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { useDebouncedSearch } from "@/lib/useDebouncedSearch";
 
 import { SORT_PRESETS, type SortPreset } from "../hooks";
-
-const SEARCH_DEBOUNCE_MS = 300;
 
 interface CatalogToolbarProps {
   searchLabel: string;
@@ -30,34 +28,17 @@ export function CatalogToolbar({
   addLabel,
   onAdd,
 }: CatalogToolbarProps) {
-  const [draft, setDraft] = useState(search);
-  const [syncedSearch, setSyncedSearch] = useState(search);
-
-  // Follows the URL when it changes from outside (back button, a shared link).
-  if (search !== syncedSearch) {
-    setSyncedSearch(search);
-    setDraft(search);
-  }
-
-  useEffect(() => {
-    if (draft.trim() === search) return;
-    const timer = setTimeout(() => onSearchChange(draft), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [draft, search, onSearchChange]);
+  const [draft, setDraft] = useDebouncedSearch(search, onSearchChange);
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <div className="relative flex-1">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          aria-label={searchLabel}
-          placeholder={searchLabel}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          className="pl-8"
-        />
-      </div>
+      <SearchInput
+        aria-label={searchLabel}
+        placeholder={searchLabel}
+        value={draft}
+        onValueChange={setDraft}
+        className="flex-1"
+      />
       <div className="flex gap-2">
         <NativeSelect
           aria-label="Sort by"

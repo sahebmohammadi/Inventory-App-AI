@@ -1,11 +1,14 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 
+import { ListBody, PageHeader } from "@/components/ListPage";
+import { ListEmpty, ListSkeleton } from "@/components/ListStates";
 import { Pagination } from "@/components/Pagination";
 
 import type { CatalogPage } from "../api";
 import type { SortPreset } from "../hooks";
 import { CatalogToolbar } from "./CatalogToolbar";
-import { CATALOG_GRID_CLASS, CatalogEmpty, CatalogGridSkeleton, CatalogLoadError } from "./CatalogListStates";
+
+const CATALOG_GRID_CLASS = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
 interface CatalogGridLayoutProps<TItem extends { _id: string }> {
   title: string;
@@ -36,44 +39,53 @@ export function CatalogGridLayout<TItem extends { _id: string }>({
   listQuery,
   renderCard,
 }: CatalogGridLayoutProps<TItem>) {
-  let body: React.ReactNode;
-  if (listQuery.isPending) {
-    body = <CatalogGridSkeleton label={`Loading ${entityPlural}`} />;
-  } else if (listQuery.isError) {
-    body = <CatalogLoadError entityPlural={entityPlural} onRetry={() => void listQuery.refetch()} />;
-  } else if (listQuery.data.items.length === 0) {
-    body = <CatalogEmpty search={listParams.search} entityPlural={entityPlural} addLabel={addLabel} onAdd={onAdd} />;
-  } else {
-    body = (
-      <>
-        <div className={CATALOG_GRID_CLASS} aria-busy={listQuery.isPlaceholderData || undefined}>
-          {listQuery.data.items.map((item) => (
-            <div key={item._id} className="flex *:flex-1">
-              {renderCard(item)}
-            </div>
-          ))}
-        </div>
-        <Pagination meta={listQuery.data.meta} onPageChange={listParams.setPage} />
-      </>
-    );
-  }
+  const { search } = listParams;
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
+      <PageHeader title={title} description={description} />
       <CatalogToolbar
         searchLabel={`Search ${entityPlural}`}
-        search={listParams.search}
+        search={search}
         onSearchChange={listParams.setSearch}
         sortPreset={listParams.sortPreset}
         onSortPresetChange={listParams.setSortPreset}
         addLabel={addLabel}
         onAdd={onAdd}
       />
-      {body}
+      <ListBody
+        query={listQuery}
+        what={entityPlural}
+        skeleton={
+          <ListSkeleton
+            label={`Loading ${entityPlural}`}
+            className={CATALOG_GRID_CLASS}
+            itemClassName="h-32 w-full rounded-xl"
+          />
+        }
+        isEmpty={(page) => page.items.length === 0}
+        empty={
+          <ListEmpty
+            message={search ? `No ${entityPlural} match “${search}”.` : `No ${entityPlural} yet.`}
+            action={
+              !search && onAdd ? { label: addLabel, onClick: onAdd, primary: true } : undefined
+            }
+          />
+        }
+      >
+        {(page) => (
+          <>
+            <div className={CATALOG_GRID_CLASS}>
+              {page.items.map((item) => (
+                <div key={item._id} className="flex *:flex-1">
+                  {renderCard(item)}
+                </div>
+              ))}
+            </div>
+            <Pagination meta={page.meta} onPageChange={listParams.setPage} />
+          </>
+        )}
+      </ListBody>
     </div>
   );
 }

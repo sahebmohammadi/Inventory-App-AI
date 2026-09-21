@@ -9,7 +9,7 @@ import { errorCodeOf } from "@/lib/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { useRemoveCredential } from "../hooks";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SetPasswordForm } from "./SetPasswordForm";
 import { TelegramLinkPanel } from "./TelegramLinkPanel";
 

@@ -1,7 +1,7 @@
 import { authSchemas } from "@inventory/shared";
 import type { AccountStatus, Role } from "@inventory/shared";
-import { useCallback } from "react";
-import { useSearchParams } from "react-router";
+
+import { enumParam, useUrlListState } from "@/lib/useUrlListState";
 
 import type { UserListParams } from "../api";
 
@@ -18,6 +18,8 @@ export type UserSortPreset = keyof typeof USER_SORT_PRESETS;
 
 const DEFAULT_PRESET: UserSortPreset = "newest";
 
+const FILTER_KEYS = ["search", "status", "role", "verified"] as const;
+
 /** `"true"` / `"false"` in the URL, a boolean on the wire — the contract parses the string back. */
 export type VerifiedFilter = "" | "true" | "false";
 
@@ -29,57 +31,21 @@ function presetFrom(sort: string | null, order: string | null): UserSortPreset {
   return match ?? DEFAULT_PRESET;
 }
 
-function enumParam<T extends string>(
-  value: string | null,
-  schema: { safeParse: (input: unknown) => { success: boolean } },
-): T | "" {
-  return value && schema.safeParse(value).success ? (value as T) : "";
-}
-
 /**
  * Page, search, sort and the three filters for `/users`, kept in the URL (PRD §7) so a refresh
  * or a shared link shows the same page. Defaults are left out of the URL, and anything that
  * changes what's being listed goes back to page 1.
  */
 export function useUserListParams() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { searchParams, page, search, refilter, setPage, setSearch, clear } = useUrlListState();
 
-  const pageParam = Number(searchParams.get("page"));
-  const page = Number.isInteger(pageParam) && pageParam > 1 ? pageParam : 1;
-  const search = searchParams.get("search") ?? "";
-  const status = enumParam<AccountStatus>(
-    searchParams.get("status"),
-    authSchemas.accountStatusSchema,
-  );
-  const role = enumParam<Role>(searchParams.get("role"), authSchemas.roleSchema);
+  const status: AccountStatus | "" =
+    enumParam<AccountStatus>(searchParams.get("status"), authSchemas.accountStatusSchema) ?? "";
+  const role: Role | "" = enumParam<Role>(searchParams.get("role"), authSchemas.roleSchema) ?? "";
   const verifiedParam = searchParams.get("verified");
   const verified: VerifiedFilter =
     verifiedParam === "true" || verifiedParam === "false" ? verifiedParam : "";
   const sortPreset = presetFrom(searchParams.get("sort"), searchParams.get("order"));
-
-  // Stable across renders: the toolbar debounces search on a timer keyed to `setSearch`, and a
-  // fresh closure each render would restart that timer whenever anything else re-rendered.
-  const update = useCallback(
-    (changes: Record<string, string | undefined>) => {
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          for (const [key, value] of Object.entries(changes)) {
-            if (value) next.set(key, value);
-            else next.delete(key);
-          }
-          return next;
-        },
-        { replace: true },
-      );
-    },
-    [setSearchParams],
-  );
-
-  const setSearch = useCallback(
-    (next: string) => update({ search: next.trim() || undefined, page: undefined }),
-    [update],
-  );
 
   const option = USER_SORT_PRESETS[sortPreset];
   const query: UserListParams = {
@@ -103,21 +69,19 @@ export function useUserListParams() {
     isFiltered: Boolean(search || status || role || verified),
     /** What the list endpoint is called with. */
     query,
-    setPage: (nextPage: number) => update({ page: nextPage > 1 ? String(nextPage) : undefined }),
+    setPage,
     setSearch,
-    setStatus: (next: AccountStatus | "") => update({ status: next || undefined, page: undefined }),
-    setRole: (next: Role | "") => update({ role: next || undefined, page: undefined }),
-    setVerified: (next: VerifiedFilter) => update({ verified: next || undefined, page: undefined }),
+    setStatus: (next: AccountStatus | "") => refilter({ status: next }),
+    setRole: (next: Role | "") => refilter({ role: next }),
+    setVerified: (next: VerifiedFilter) => refilter({ verified: next }),
     setSortPreset: (preset: UserSortPreset) => {
       const chosen = USER_SORT_PRESETS[preset];
       const isDefault = preset === DEFAULT_PRESET;
-      update({
+      refilter({
         sort: isDefault ? undefined : chosen.sort,
         order: isDefault ? undefined : chosen.order,
-        page: undefined,
       });
     },
-    clearFilters: () =>
-      update({ search: undefined, status: undefined, role: undefined, verified: undefined, page: undefined }),
+    clearFilters: () => clear(FILTER_KEYS),
   };
 }

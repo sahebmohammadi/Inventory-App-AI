@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import * as productsApi from "../api";
 import type { ProductPage } from "../api";
 import { productsQueryKey } from "../hooks/queryKeys";
-import { onHandOf } from "./stockErrors";
+import { onHandOf } from "./productErrors";
 
 /** Clicks within this window of each other become one movement. */
 export const STEPPER_DEBOUNCE_MS = 500;

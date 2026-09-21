@@ -3,9 +3,9 @@ import type { MovementType } from "@inventory/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { MOVEMENT_TYPE_LABEL, MOVEMENT_TYPES } from "@/lib/movementType";
 
 import { useMovementAuthors } from "../hooks";
-import { MOVEMENT_TYPES, TYPE_LABEL } from "../lib/movementType";
 import { ProductFilter } from "./ProductFilter";
 
 export interface MovementsToolbarProps {
@@ -50,7 +50,7 @@ export function MovementsToolbar({
           <option value="">All types</option>
           {MOVEMENT_TYPES.map((option) => (
             <option key={option} value={option}>
-              {TYPE_LABEL[option]}
+              {MOVEMENT_TYPE_LABEL[option]}
             </option>
           ))}
         </NativeSelect>

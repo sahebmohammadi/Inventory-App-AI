@@ -1,28 +1,21 @@
 import type { StockStatus } from "@inventory/shared";
-import { Columns3, Plus, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Columns3, Plus } from "lucide-react";
 
+import { SearchInput } from "@/components/SearchInput";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useCan } from "@/features/auth/hooks";
-import { useCategories, useSuppliers } from "@/features/catalog/hooks";
+import { useDebouncedSearch } from "@/lib/useDebouncedSearch";
 
 import { TOGGLEABLE_COLUMNS, type ColumnId } from "../lib/columnVisibility";
+import { ProductFilterSelects, type ProductFilterSelectsProps } from "./ProductFilterSelects";
 
-const SEARCH_DEBOUNCE_MS = 300;
-const SEARCH_MAX_LENGTH = 100;
-const OPTIONS_LIMIT = 100;
-
-export interface ProductsToolbarProps {
+export interface ProductsToolbarProps extends ProductFilterSelectsProps {
   search: string;
-  category: string;
-  supplier: string;
   stockStatus: StockStatus;
   visibleColumns: readonly ColumnId[];
   onSearchChange: (search: string) => void;
-  onCategoryChange: (category: string) => void;
-  onSupplierChange: (supplier: string) => void;
   onStockStatusChange: (status: StockStatus) => void;
   onToggleColumn: (id: ColumnId) => void;
   onAdd: () => void;
@@ -42,39 +35,19 @@ export function ProductsToolbar({
   onToggleColumn,
   onAdd,
 }: ProductsToolbarProps) {
-  const [draft, setDraft] = useState(search);
-  const [syncedSearch, setSyncedSearch] = useState(search);
+  const [draft, setDraft] = useDebouncedSearch(search, onSearchChange);
   const canEdit = useCan("products:edit");
-  const categories = useCategories({ limit: OPTIONS_LIMIT, sort: "title", order: "asc" });
-  const suppliers = useSuppliers({ limit: OPTIONS_LIMIT, sort: "name", order: "asc" });
-
-  // Follows the URL when it changes from outside (back button, a shared link).
-  if (search !== syncedSearch) {
-    setSyncedSearch(search);
-    setDraft(search);
-  }
-
-  useEffect(() => {
-    if (draft.trim() === search) return;
-    const timer = setTimeout(() => onSearchChange(draft), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [draft, search, onSearchChange]);
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            aria-label="Search products"
-            placeholder="Search title or SKU"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            maxLength={SEARCH_MAX_LENGTH}
-            className="pl-8"
-          />
-        </div>
+        <SearchInput
+          aria-label="Search products"
+          placeholder="Search title or SKU"
+          value={draft}
+          onValueChange={setDraft}
+          className="flex-1"
+        />
         {canEdit && (
           <Button size="sm" onClick={onAdd}>
             <Plus />
@@ -83,27 +56,16 @@ export function ProductsToolbar({
         )}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <NativeSelect aria-label="Category" value={category} onChange={(e) => onCategoryChange(e.target.value)}>
-          <option value="">All categories</option>
-          {categories.data?.items.map((item) => (
-            <option key={item._id} value={item._id}>
-              {item.title}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Supplier" value={supplier} onChange={(e) => onSupplierChange(e.target.value)}>
-          <option value="">All suppliers</option>
-          <option value="unassigned">Unassigned</option>
-          {suppliers.data?.items.map((item) => (
-            <option key={item._id} value={item._id}>
-              {item.name}
-            </option>
-          ))}
-        </NativeSelect>
+        <ProductFilterSelects
+          category={category}
+          supplier={supplier}
+          onCategoryChange={onCategoryChange}
+          onSupplierChange={onSupplierChange}
+        />
         <NativeSelect
           aria-label="Stock status"
           value={stockStatus}
-          onChange={(e) => onStockStatusChange(e.target.value as StockStatus)}
+          onChange={(event) => onStockStatusChange(event.target.value as StockStatus)}
         >
           <option value="all">All stock</option>
           <option value="in_stock">In stock</option>
@@ -119,10 +81,9 @@ export function ProductsToolbar({
             <legend className="sr-only">Visible columns</legend>
             {TOGGLEABLE_COLUMNS.map((column) => (
               <label key={column.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={visibleColumns.includes(column.id)}
-                  onChange={() => onToggleColumn(column.id)}
+                  onCheckedChange={() => onToggleColumn(column.id)}
                 />
                 {column.label}
               </label>

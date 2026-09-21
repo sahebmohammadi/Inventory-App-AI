@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router";
+import { useUrlListState } from "@/lib/useUrlListState";
 
 /** The four "Sort by" choices; `name` is the entity's title or name field. */
 export const SORT_PRESETS = {
@@ -27,26 +27,8 @@ function presetFrom(sort: string | null, order: string | null, nameField: string
  * to page 1.
  */
 export function useCatalogListParams<TNameField extends "title" | "name">(nameField: TNameField) {
-  const [searchParams, setSearchParams] = useSearchParams();
-
-  const pageParam = Number(searchParams.get("page"));
-  const page = Number.isInteger(pageParam) && pageParam > 1 ? pageParam : 1;
-  const search = searchParams.get("search") ?? "";
+  const { searchParams, page, search, refilter, setPage, setSearch } = useUrlListState();
   const sortPreset = presetFrom(searchParams.get("sort"), searchParams.get("order"), nameField);
-
-  function update(changes: Record<string, string | undefined>) {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value);
-          else next.delete(key);
-        }
-        return next;
-      },
-      { replace: true },
-    );
-  }
 
   const option = SORT_PRESETS[sortPreset];
   const sort = (option.sort === "name" ? nameField : option.sort) as TNameField | "createdAt";
@@ -62,15 +44,14 @@ export function useCatalogListParams<TNameField extends "title" | "name">(nameFi
       sort,
       order: option.order,
     },
-    setPage: (nextPage: number) => update({ page: nextPage > 1 ? String(nextPage) : undefined }),
-    setSearch: (nextSearch: string) => update({ search: nextSearch.trim() || undefined, page: undefined }),
+    setPage,
+    setSearch,
     setSortPreset: (preset: SortPreset) => {
       const chosen = SORT_PRESETS[preset];
       const isDefault = preset === DEFAULT_PRESET;
-      update({
+      refilter({
         sort: isDefault ? undefined : chosen.sort === "name" ? nameField : chosen.sort,
         order: isDefault ? undefined : chosen.order,
-        page: undefined,
       });
     },
   };

@@ -1,11 +1,11 @@
-import { Search, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { useCallback, useState } from "react";
 
+import { SearchInput } from "@/components/SearchInput";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useProduct, useProducts } from "@/features/products/hooks";
+import { useDebouncedSearch } from "@/lib/useDebouncedSearch";
 
-const SEARCH_DEBOUNCE_MS = 300;
 const RESULTS_LIMIT = 8;
 
 /**
@@ -14,18 +14,14 @@ const RESULTS_LIMIT = 8;
  * needs to list archived products.
  */
 export function ProductFilter({ value, onChange }: { value: string; onChange: (productId: string) => void }) {
-  const [draft, setDraft] = useState("");
   const [term, setTerm] = useState("");
+  const commitTerm = useCallback((next: string) => setTerm(next.trim()), []);
+  const [draft, setDraft] = useDebouncedSearch(term, commitTerm);
   const chosen = useProduct(value || undefined);
   const results = useProducts(
     { search: term, limit: RESULTS_LIMIT, sort: "title", order: "asc" },
     { enabled: term !== "" && !value },
   );
-
-  useEffect(() => {
-    const timer = setTimeout(() => setTerm(draft.trim()), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [draft]);
 
   if (value) {
     const product = chosen.data;
@@ -41,15 +37,11 @@ export function ProductFilter({ value, onChange }: { value: string; onChange: (p
 
   return (
     <div className="relative">
-      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        type="search"
+      <SearchInput
         aria-label="Filter by product"
         placeholder="Product title or SKU"
         value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        maxLength={100}
-        className="pl-8"
+        onValueChange={setDraft}
       />
       {term !== "" && results.data && (
         <ul

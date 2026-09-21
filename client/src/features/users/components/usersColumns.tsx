@@ -1,17 +1,13 @@
 import type { User } from "@inventory/shared";
-import { createColumnHelper, tableFeatures } from "@tanstack/react-table";
+import { createColumnHelper } from "@tanstack/react-table";
+
+import type { ListTableFeatures } from "@/components/DataTable";
 
 import { lastLoginLabel, shortDate } from "../lib/userFormats";
 import { RoleBadge, StatusBadge, TelegramHandle, VerifiedBadge } from "./UserBadges";
 import { UserRowActions } from "./UserRowActions";
 
-/**
- * No sorting or pagination feature is registered: the server does both, and a table that could
- * reorder the page in the browser would disagree with the `meta` under it (client/CLAUDE.md).
- */
-export const usersTableFeatures = tableFeatures({});
-
-const helper = createColumnHelper<typeof usersTableFeatures, User>();
+const helper = createColumnHelper<ListTableFeatures, User>();
 
 /** The columns of PRD §7.13, in its order. */
 export const usersColumns = helper.columns([

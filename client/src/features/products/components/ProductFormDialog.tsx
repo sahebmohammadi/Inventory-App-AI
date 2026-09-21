@@ -18,17 +18,16 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { CatalogField } from "@/features/catalog/components/CatalogField";
 import { CategoryFormDialog } from "@/features/catalog/components/CategoryFormDialog";
 import { SupplierFormDialog } from "@/features/catalog/components/SupplierFormDialog";
-import { useCategories, useSuppliers } from "@/features/catalog/hooks";
+import { useCategoryOptions, useSupplierOptions } from "@/features/catalog/hooks";
 import { errorCodeOf } from "@/lib/api";
 
 import { useCreateProduct, useUpdateProduct } from "../hooks";
 import { productFormResolver, toFormValues, type ProductFormValues } from "../lib/formValues";
+import { productErrorMessage } from "../lib/productErrors";
 import { RefSelect } from "./RefSelect";
 import { ImagePreview } from "./ImagePreview";
 
 const UNITS: Unit[] = ["PCS", "KG", "G", "L", "BOX", "PACK"];
-/** The most any list endpoint returns in one page. */
-const OPTIONS_LIMIT = 100;
 
 interface ProductFormDialogProps {
   onOpenChange: (open: boolean) => void;
@@ -44,8 +43,8 @@ export function ProductFormDialog({ onOpenChange, product }: ProductFormDialogPr
   const isNew = !product;
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
-  const categories = useCategories({ limit: OPTIONS_LIMIT, sort: "title", order: "asc" });
-  const suppliers = useSuppliers({ limit: OPTIONS_LIMIT, sort: "name", order: "asc" });
+  const categoryOptions = useCategoryOptions();
+  const supplierOptions = useSupplierOptions();
   const [creating, setCreating] = useState<"category" | "supplier" | null>(null);
 
   const {
@@ -65,7 +64,7 @@ export function ProductFormDialog({ onOpenChange, product }: ProductFormDialogPr
     if (errorCodeOf(error) === "DUPLICATE_SKU") {
       setError("sku", { message: "A product with this SKU already exists." });
     } else {
-      toast.error("Could not save the product. Please try again.");
+      toast.error(productErrorMessage(error, "Could not save the product. Please try again."));
     }
   };
 
@@ -124,7 +123,7 @@ export function ProductFormDialog({ onOpenChange, product }: ProductFormDialogPr
               <RefSelect
                 id="product-category"
                 placeholder="Select a category"
-                options={(categories.data?.items ?? []).map((c) => ({ id: c._id, label: c.title }))}
+                options={categoryOptions.data ?? []}
                 onCreate={() => setCreating("category")}
                 createLabel="New"
                 {...fieldProps("category")}
@@ -135,7 +134,7 @@ export function ProductFormDialog({ onOpenChange, product }: ProductFormDialogPr
               <RefSelect
                 id="product-supplier"
                 placeholder="Unassigned"
-                options={(suppliers.data?.items ?? []).map((s) => ({ id: s._id, label: s.name }))}
+                options={supplierOptions.data ?? []}
                 onCreate={() => setCreating("supplier")}
                 createLabel="New"
                 {...fieldProps("supplier")}

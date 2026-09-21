@@ -97,6 +97,6 @@ describe("stock history dialog", () => {
     expect(dialog.getByText("+1")).toBeInTheDocument();
 
     await user.selectOptions(dialog.getByLabelText("Type"), "SHIP");
-    expect(await dialog.findByText("No movements yet.")).toBeInTheDocument();
+    expect(await dialog.findByText("No movements of this type.")).toBeInTheDocument();
   });
 });
