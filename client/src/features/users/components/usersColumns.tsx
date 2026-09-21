@@ -2,9 +2,11 @@ import type { User } from "@inventory/shared";
 import { createColumnHelper } from "@tanstack/react-table";
 
 import type { ListTableFeatures } from "@/components/DataTable";
+import { RoleBadge, StatusBadge } from "@/components/AccountBadges";
 
 import { lastLoginLabel, shortDate } from "../lib/userFormats";
-import { RoleBadge, StatusBadge, TelegramHandle, VerifiedBadge } from "./UserBadges";
+
+import { TelegramHandle, VerifiedBadge } from "./UserBadges";
 import { UserRowActions } from "./UserRowActions";
 
 const helper = createColumnHelper<ListTableFeatures, User>();

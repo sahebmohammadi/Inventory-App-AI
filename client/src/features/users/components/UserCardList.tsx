@@ -1,7 +1,10 @@
 import type { User } from "@inventory/shared";
 
+import { RoleBadge, StatusBadge } from "@/components/AccountBadges";
+
 import { lastLoginLabel, shortDate } from "../lib/userFormats";
-import { RoleBadge, StatusBadge, TelegramHandle, VerifiedBadge } from "./UserBadges";
+
+import { TelegramHandle, VerifiedBadge } from "./UserBadges";
 import { UserRowActions } from "./UserRowActions";
 
 /** The below-`sm` presentation of the same rows: one card each, the same actions menu. */
