@@ -5,6 +5,7 @@ import { env } from "../config/env.js";
 import { adminRouter } from "./admin.routes.js";
 import { authRouter } from "./auth.routes.js";
 import { categoriesRouter } from "./categories.routes.js";
+import { dashboardRouter } from "./dashboard.routes.js";
 import { movementsRouter } from "./movements.routes.js";
 import { productsRouter } from "./products.routes.js";
 import { settingsRouter } from "./settings.routes.js";
@@ -28,6 +29,7 @@ export function buildRouter(telegramWebhookBot?: Bot): Router {
   router.use("/products", productsRouter);
   router.use("/movements", movementsRouter);
   router.use("/settings", settingsRouter);
+  router.use("/dashboard", dashboardRouter);
 
   if (telegramWebhookBot) {
     router.use("/telegram", createTelegramWebhookRouter(telegramWebhookBot, env.TELEGRAM_WEBHOOK_SECRET));

@@ -113,6 +113,11 @@ export function seedMockMovements(items: SeedMovement[]): MovementEntity[] {
   return movements;
 }
 
+/** The products the mock holds, archived ones included. */
+export function mockProducts(): readonly ProductListItem[] {
+  return products;
+}
+
 /** Test seam: the movements the mock has recorded, oldest first. */
 export function mockMovements(): readonly MovementEntity[] {
   return movements;

@@ -1,7 +1,9 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { BulkSupplierAssignInput, MovementCreateInput, ProductCreateInput, ProductUpdateInput } from "@inventory/shared";
 
 import { categoriesQueryKey, suppliersQueryKey } from "@/features/catalog/hooks";
+import { dashboardQueryKey } from "@/features/dashboard/hooks";
+import { movementsQueryKey } from "@/features/movements/hooks";
 
 import * as productsApi from "../api";
 import type { ProductListParams, ProductMovementParams } from "../api";
@@ -27,7 +29,8 @@ export function useProduct(id: string | undefined) {
 
 /**
  * Every write can move a product between pages or filters, and changes the category and
- * supplier product counts shown on their cards, so all of those refetch.
+ * supplier product counts shown on their cards, so all of those refetch. Creating (an opening
+ * receipt), archiving and restoring also change the dashboard's stock figures.
  */
 function useProductMutation<TInput, TResult>(mutationFn: (input: TInput) => Promise<TResult>) {
   const queryClient = useQueryClient();
@@ -38,6 +41,7 @@ function useProductMutation<TInput, TResult>(mutationFn: (input: TInput) => Prom
         queryClient.invalidateQueries({ queryKey: productsQueryKey }),
         queryClient.invalidateQueries({ queryKey: categoriesQueryKey }),
         queryClient.invalidateQueries({ queryKey: suppliersQueryKey }),
+        queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
       ]),
   });
 }
@@ -65,15 +69,23 @@ export function useAssignSupplier() {
 }
 
 /**
- * A movement changes the product's quantity (the list) and adds a history row, so both refetch;
- * both live under `productsQueryKey`. Category and supplier counts don't move.
+ * A movement changes the product's quantity, its history, the ledger and the dashboard, so all
+ * of them refetch (client/CLAUDE.md). Category and supplier counts don't move.
  */
 export function useRecordMovement() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: MovementCreateInput) => productsApi.recordMovement(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: productsQueryKey }),
+    onSuccess: () => invalidateAfterMovement(queryClient),
   });
+}
+
+export function invalidateAfterMovement(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: productsQueryKey }),
+    queryClient.invalidateQueries({ queryKey: movementsQueryKey }),
+    queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
+  ]);
 }
 
 export function useProductMovements(productId: string, params: ProductMovementParams) {

@@ -11,6 +11,7 @@ import * as suppliers from "./schemas/suppliers";
 import * as products from "./schemas/products";
 import * as movements from "./schemas/movements";
 import * as settings from "./schemas/settings";
+import * as dashboard from "./schemas/dashboard";
 
 export type Role = z.infer<typeof auth.roleSchema>;
 export type AccountStatus = z.infer<typeof auth.accountStatusSchema>;
@@ -84,3 +85,14 @@ export type LedgerMeta = PageMeta & { totals: MovementTotals };
 
 export type SettingsPatchInput = z.infer<typeof settings.settingsPatchSchema>;
 export type Settings = z.infer<typeof settings.settingsEntitySchema>;
+
+export type DashboardInterval = z.infer<typeof dashboard.dashboardIntervalSchema>;
+/** Parsed query: dates coerced. */
+export type DashboardRangeQuery = z.infer<typeof dashboard.dashboardRangeQuerySchema>;
+/** Parsed query: dates coerced, `tz` defaulted. */
+export type DashboardSeriesQuery = z.infer<typeof dashboard.dashboardSeriesQuerySchema>;
+export type DashboardSummary = z.infer<typeof dashboard.dashboardSummarySchema>;
+export type DashboardBucket = z.infer<typeof dashboard.dashboardBucketSchema>;
+export type DashboardSeries = z.infer<typeof dashboard.dashboardSeriesSchema>;
+export type DashboardAlertsQuery = z.infer<typeof dashboard.dashboardAlertsQuerySchema>;
+export type DashboardAlert = z.infer<typeof dashboard.dashboardAlertSchema>;

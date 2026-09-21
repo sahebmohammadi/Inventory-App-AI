@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { resetMockCatalog } from "@/mocks/catalogHandlers";
+import { resetMockDashboard } from "@/mocks/dashboardHandlers";
 import { resetMockProducts } from "@/mocks/productHandlers";
 import { resetMockState } from "@/mocks/handlers";
 import { resetMockSettings } from "@/mocks/settingsHandlers";
@@ -43,6 +44,7 @@ afterEach(() => {
   resetMockCatalog();
   resetMockProducts();
   resetMockSettings();
+  resetMockDashboard();
   setMockMediaMatches(true);
 });
 afterAll(() => server.close());

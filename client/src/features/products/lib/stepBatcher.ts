@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import * as productsApi from "../api";
 import type { ProductPage } from "../api";
-import { productsQueryKey } from "../hooks/queryKeys";
+import { invalidateAfterMovement, productsQueryKey } from "../hooks";
 import { onHandOf } from "./productErrors";
 
 /** Clicks within this window of each other become one movement. */
@@ -55,7 +55,7 @@ async function send(queryClient: QueryClient, productId: string, entry: Pending)
     );
   }
   // Landing or failing, the refetch puts the server's quantity back: that is the rollback.
-  await queryClient.invalidateQueries({ queryKey: productsQueryKey });
+  await invalidateAfterMovement(queryClient);
 }
 
 /** One click of the stepper: shows it at once, and sends the row's net change after a pause. */

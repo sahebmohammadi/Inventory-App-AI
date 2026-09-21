@@ -134,7 +134,7 @@ Sub-PRD: `05`. Reads the ledger from Phase 4.
   - Client: `/settings` page.
   - Seed: the single Settings document (`lowStockThreshold: 10`, `currency: "USD"`).
 
-- [ ] **Task 5b — Dashboard**
+- [x] **Task 5b — Dashboard**
   - Server: aggregation pipelines for summary/series/alerts.
   - Client: `/` dashboard (KPIs, Recharts chart, alert table, recent-movements feed).
   - Seed: none new — Task 4c's movements already produce a real chart.

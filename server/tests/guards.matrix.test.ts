@@ -135,6 +135,17 @@ const ROUTES: RouteCase[] = [
     send: () => request(app).patch("/api/settings").send({ lowStockThreshold: 7 }),
     permission: "settings:edit",
   },
+  {
+    name: "GET /dashboard/summary",
+    send: () => request(app).get("/api/dashboard/summary?from=2026-01-01T00:00:00Z&to=2026-01-31T00:00:00Z"),
+    permission: "inventory:view",
+  },
+  {
+    name: "GET /dashboard/series",
+    send: () => request(app).get("/api/dashboard/series?from=2026-01-01T00:00:00Z&to=2026-01-31T00:00:00Z"),
+    permission: "inventory:view",
+  },
+  { name: "GET /dashboard/alerts", send: () => request(app).get("/api/dashboard/alerts"), permission: "inventory:view" },
 ];
 
 /**

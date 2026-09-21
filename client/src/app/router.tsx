@@ -12,6 +12,7 @@ import { ResetPasswordPage } from "@/features/auth/pages/ResetPasswordPage";
 import { TelegramLinkConfirmPage } from "@/features/auth/pages/TelegramLinkConfirmPage";
 import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage";
 import { CategoriesPage } from "@/features/catalog/pages/CategoriesPage";
+import { DashboardPage } from "@/features/dashboard/pages/DashboardPage";
 import { SuppliersPage } from "@/features/catalog/pages/SuppliersPage";
 import { MovementsPage } from "@/features/movements/pages/MovementsPage";
 import { ArchivedPage } from "@/features/products/pages/ArchivedPage";
@@ -29,7 +30,6 @@ import { AppLayout } from "./shell/AppLayout";
 import { AuthLayout } from "./shell/AuthLayout";
 import { DashboardIndexRedirect } from "./shell/dashboardIndex";
 import { NotFoundPage } from "./shell/NotFoundPage";
-import { PlaceholderPage } from "./shell/PlaceholderPage";
 import { crumb } from "./shell/routeBreadcrumbs";
 
 /**
@@ -81,7 +81,7 @@ export function createAppRoutes(queryClient: QueryClient): RouteObject[] {
         DashboardIndexRedirect,
         {
           path: "dashboard",
-          element: <PlaceholderPage title="Dashboard" note="Arrives with Task 5b." />,
+          element: <DashboardPage />,
         },
         {
           path: "products",

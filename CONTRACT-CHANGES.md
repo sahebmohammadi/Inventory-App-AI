@@ -591,3 +591,58 @@ also exported from the same file so the client's currency picker and the refinem
 Follow-up from code review (same session): `supportedCurrencies` falls back to `[]` on a runtime
 without `Intl.supportedValuesOf`, where the refinement accepts any `[A-Z]{3}` code. The shape of
 the contract is unchanged.
+
+---
+
+## 2026-09-21 — Dashboard query and response schemas (Task 5b)
+
+**Problem**: `ROUTES.dashboard` names `/dashboard/summary`, `/dashboard/series` and
+`/dashboard/alerts`, but `/shared` has no schema for what they take or return. Without them the
+server and the client would each declare the shapes.
+
+**Proposed change**: a new `shared/schemas/dashboard.ts`, exported as `dashboardSchemas`, with
+types in `types.ts`. These decisions come from the Task 5b grilling session:
+
+- `dashboardRangeQuerySchema` (summary): `from`, `to` are required coerced dates, with
+  `to ≥ from` and a span of at most `DASHBOARD_MAX_RANGE_DAYS` (366) days, plus one hour of
+  slack, so a custom range of 366 local days across a DST change still passes.
+- `dashboardSeriesQuerySchema`: the same range, plus `interval` (optional `"day" | "week"`, and
+  the server derives it when absent: ≤ 31 days → day) and `tz` (an IANA zone, default `"UTC"`).
+  Buckets are the viewer's calendar days or ISO weeks starting on Monday.
+- `dashboardSummarySchema`: `current` (activeProducts, stockValue, lowStockCount,
+  outOfStockCount; always as of now, archived products excluded) and `range` (inboundValue,
+  income, cogs, grossProfit; RECEIVE / SHIP only, as PRD §5 defines them).
+- `dashboardSeriesSchema`: `{ interval, buckets: [{ date: "YYYY-MM-DD", unitsIn, unitsOut,
+  valueIn, valueOut }] }`, with every bucket in the range present (zero-filled). Units count
+  every positive or negative delta, adjustments included, as the ledger strip does. Value is
+  both sides at the movement's `unitCost` snapshot, so the in and out bars compare like with like.
+- `dashboardAlertsQuerySchema`: `limit`, 1–50, default 10. `dashboardAlertListSchema`: active
+  products with `quantity ≤ lowStockThreshold`, out of stock first, then ascending quantity.
+  Each row carries `{ _id, title, sku, unit, quantity }`.
+
+**In the meantime**: nothing is built against these shapes until they're applied.
+
+**Applied**: 2026-09-21. The user approved the Task 5b plan with these recommendations.
+
+---
+
+## 2026-09-21 — Dashboard "All time" range (Task 5b follow-up)
+
+**Problem**: the user asked for an "All time" preset on the dashboard. That's beyond PRD §7.8's
+Today · 7d · 30d · This month · Custom. The dashboard queries require `from` and cap the span at
+366 days, and a range of several years in weekly buckets would mean hundreds of bars.
+
+**Proposed change** (`shared/schemas/dashboard.ts`), chosen by the user:
+
+- `from` becomes optional on `dashboardRangeQuerySchema` and `dashboardSeriesQuerySchema`.
+  Leaving it out means "since the first movement". The order check and the 366-day cap apply
+  only when `from` is given.
+- `dashboardIntervalSchema` gains `"month"`. When no interval is given, the server derives it
+  from the effective span (for all time, from the first movement): ≤ 31 days → day,
+  ≤ 366 days → week, beyond → month. Existing presets and custom ranges keep the buckets they
+  had. A month bucket's `date` is the first of the month.
+- With no `from` and an empty ledger, the series has the single bucket holding `to`.
+
+**In the meantime**: nothing is built against this until it's applied.
+
+**Applied**: 2026-09-21. The user picked these options in the Task 5b session.
