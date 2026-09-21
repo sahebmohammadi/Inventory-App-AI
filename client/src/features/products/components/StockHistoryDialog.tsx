@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Dropdown } from "@/components/Dropdown";
 import { LedgerTable } from "@/features/movements/components/LedgerTable";
 import { MOVEMENT_TYPE_LABEL, MOVEMENT_TYPES } from "@/lib/movementType";
 
@@ -49,23 +49,21 @@ export function StockHistoryDialog({
           <DialogDescription>{productTitle}</DialogDescription>
         </DialogHeader>
 
-        <label className="flex items-center gap-2 text-sm">
-          Type
-          <NativeSelect
+        <div className="flex items-center gap-2 text-sm">
+          <label htmlFor="stock-history-type">Type</label>
+          <Dropdown<MovementType | "">
+            id="stock-history-type"
             value={type}
-            onChange={(event) => {
-              setType(event.target.value as MovementType | "");
+            options={[
+              { value: "", label: "All" },
+              ...MOVEMENT_TYPES.map((option) => ({ value: option, label: MOVEMENT_TYPE_LABEL[option] })),
+            ]}
+            onValueChange={(next) => {
+              setType(next);
               setPage(1);
             }}
-          >
-            <option value="">All</option>
-            {MOVEMENT_TYPES.map((option) => (
-              <option key={option} value={option}>
-                {MOVEMENT_TYPE_LABEL[option]}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
+          />
+        </div>
 
         <ListBody
           query={history}

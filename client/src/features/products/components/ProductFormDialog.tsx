@@ -1,8 +1,9 @@
 import type { Category, ProductCreateInput, ProductListItem, Supplier, Unit } from "@inventory/shared";
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
+import { Dropdown } from "@/components/Dropdown";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,20 +15,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { CatalogField } from "@/features/catalog/components/CatalogField";
 import { CategoryFormDialog } from "@/features/catalog/components/CategoryFormDialog";
 import { SupplierFormDialog } from "@/features/catalog/components/SupplierFormDialog";
-import { useCategoryOptions, useSupplierOptions } from "@/features/catalog/hooks";
 import { errorCodeOf } from "@/lib/api";
 
 import { useCreateProduct, useUpdateProduct } from "../hooks";
 import { productFormResolver, toFormValues, type ProductFormValues } from "../lib/formValues";
 import { productErrorMessage } from "../lib/productErrors";
-import { RefSelect } from "./RefSelect";
+import { ProductRefFields } from "./ProductRefFields";
 import { ImagePreview } from "./ImagePreview";
 
-const UNITS: Unit[] = ["PCS", "KG", "G", "L", "BOX", "PACK"];
+const UNIT_OPTIONS = (["PCS", "KG", "G", "L", "BOX", "PACK"] as const satisfies readonly Unit[]).map(
+  (unit) => ({ value: unit, label: unit }),
+);
 
 interface ProductFormDialogProps {
   onOpenChange: (open: boolean) => void;
@@ -43,8 +44,6 @@ export function ProductFormDialog({ onOpenChange, product }: ProductFormDialogPr
   const isNew = !product;
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
-  const categoryOptions = useCategoryOptions();
-  const supplierOptions = useSupplierOptions();
   const [creating, setCreating] = useState<"category" | "supplier" | null>(null);
 
   const {
@@ -119,37 +118,23 @@ export function ProductFormDialog({ onOpenChange, product }: ProductFormDialogPr
             <CatalogField id="product-sku" label="SKU" error={errors.sku?.message}>
               <Input id="product-sku" autoComplete="off" className="uppercase" {...fieldProps("sku")} {...register("sku")} />
             </CatalogField>
-            <CatalogField id="product-category" label="Category" error={errors.category?.message}>
-              <RefSelect
-                id="product-category"
-                placeholder="Select a category"
-                options={categoryOptions.data ?? []}
-                onCreate={() => setCreating("category")}
-                createLabel="New"
-                {...fieldProps("category")}
-                {...register("category")}
-              />
-            </CatalogField>
-            <CatalogField id="product-supplier" label="Supplier" optional error={errors.supplier?.message}>
-              <RefSelect
-                id="product-supplier"
-                placeholder="Unassigned"
-                options={supplierOptions.data ?? []}
-                onCreate={() => setCreating("supplier")}
-                createLabel="New"
-                {...fieldProps("supplier")}
-                {...register("supplier")}
-              />
-            </CatalogField>
+            <ProductRefFields control={control} errors={errors} onCreate={setCreating} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <CatalogField id="product-unit" label="Unit" error={errors.unit?.message}>
-                <NativeSelect id="product-unit" {...register("unit")}>
-                  {UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <Controller
+                  control={control}
+                  name="unit"
+                  render={({ field }) => (
+                    <Dropdown
+                      id="product-unit"
+                      className="sm:w-full"
+                      options={UNIT_OPTIONS}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                    />
+                  )}
+                />
               </CatalogField>
               <CatalogField id="product-costPrice" label="Cost price" error={errors.costPrice?.message}>
                 <Input id="product-costPrice" inputMode="decimal" {...fieldProps("costPrice")} {...register("costPrice")} />

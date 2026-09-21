@@ -4,12 +4,19 @@ import { Columns3, Plus } from "lucide-react";
 import { SearchInput } from "@/components/SearchInput";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Dropdown, type DropdownOption } from "@/components/Dropdown";
 import { useCan } from "@/features/auth/hooks";
 import { useDebouncedSearch } from "@/lib/useDebouncedSearch";
 
 import { TOGGLEABLE_COLUMNS, type ColumnId } from "../lib/columnVisibility";
 import { ProductFilterSelects, type ProductFilterSelectsProps } from "./ProductFilterSelects";
+
+const STOCK_STATUS_OPTIONS: DropdownOption<StockStatus>[] = [
+  { value: "all", label: "All stock" },
+  { value: "in_stock", label: "In stock" },
+  { value: "low_stock", label: "Low stock" },
+  { value: "out_of_stock", label: "Out of stock" },
+];
 
 export interface ProductsToolbarProps extends ProductFilterSelectsProps {
   search: string;
@@ -62,16 +69,12 @@ export function ProductsToolbar({
           onCategoryChange={onCategoryChange}
           onSupplierChange={onSupplierChange}
         />
-        <NativeSelect
+        <Dropdown
           aria-label="Stock status"
           value={stockStatus}
-          onChange={(event) => onStockStatusChange(event.target.value as StockStatus)}
-        >
-          <option value="all">All stock</option>
-          <option value="in_stock">In stock</option>
-          <option value="low_stock">Low stock</option>
-          <option value="out_of_stock">Out of stock</option>
-        </NativeSelect>
+          options={STOCK_STATUS_OPTIONS}
+          onValueChange={onStockStatusChange}
+        />
         <details className="relative">
           <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-input px-2.5 text-sm">
             <Columns3 className="size-4" />

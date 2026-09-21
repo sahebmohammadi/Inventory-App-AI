@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { seedMockAccount } from "@/mocks/handlers";
 import { seedMockMovements, seedMockProducts } from "@/mocks/productHandlers";
+import { chooseOption } from "@/test/dropdown";
 import { renderGatePage, trackRequests } from "@/test/gatePages";
 
 import { MovementsPage } from "./MovementsPage";
@@ -73,7 +74,7 @@ describe("/movements", () => {
     renderLedger();
     await screen.findAllByRole("row");
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Type" }), "SHIP");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Type" }), "Ship");
 
     await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
     expect(totalOf("Units out")).toBe("3");
@@ -85,9 +86,7 @@ describe("/movements", () => {
     renderLedger();
     await screen.findAllByRole("row");
 
-    const select = screen.getByRole("combobox", { name: "User" });
-    await within(select).findByRole("option", { name: "Bob Builder" });
-    await user.selectOptions(select, "Bob Builder");
+    await chooseOption(user, screen.getByRole("combobox", { name: "User" }), "Bob Builder");
 
     await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
     expect(screen.getByText("Bob Builder", { selector: "td" })).toBeInTheDocument();

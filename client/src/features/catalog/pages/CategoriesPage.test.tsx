@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { seedMockCategories } from "@/mocks/catalogHandlers";
 import { seedMockAccount } from "@/mocks/handlers";
+import { chooseOption } from "@/test/dropdown";
 import { renderGatePage } from "@/test/gatePages";
 
 import { CategoriesPage } from "./CategoriesPage";
@@ -52,7 +53,7 @@ describe("CategoriesPage", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?search=froz"));
     await waitFor(() => expect(cardTitles()).toEqual(["Frozen Desserts", "Frozen Veg"]));
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Name A→Z");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Sort by" }), "Name A→Z");
     await waitFor(() => expect(cardTitles()).toEqual(["Frozen Desserts", "Frozen Veg"]));
     expect(new URLSearchParams(router.state.location.search).get("sort")).toBe("title");
     expect(new URLSearchParams(router.state.location.search).get("order")).toBe("asc");

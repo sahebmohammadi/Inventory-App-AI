@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { seedMockAccount } from "@/mocks/handlers";
 import { mockMovements, seedMockProducts } from "@/mocks/productHandlers";
+import { chooseOption } from "@/test/dropdown";
 import { renderGatePage } from "@/test/gatePages";
 
 import { ProductsPage } from "./ProductsPage";
@@ -96,7 +97,7 @@ describe("stock history dialog", () => {
     expect(await dialog.findByText("Stock Keeper")).toBeInTheDocument();
     expect(dialog.getByText("+1")).toBeInTheDocument();
 
-    await user.selectOptions(dialog.getByLabelText("Type"), "SHIP");
+    await chooseOption(user, dialog.getByRole("combobox", { name: "Type" }), "Ship");
     expect(await dialog.findByText("No movements of this type.")).toBeInTheDocument();
   });
 });

@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 
 import { SearchInput } from "@/components/SearchInput";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Dropdown } from "@/components/Dropdown";
 import { useDebouncedSearch } from "@/lib/useDebouncedSearch";
 
 import { SORT_PRESETS, type SortPreset } from "../hooks";
@@ -40,18 +40,16 @@ export function CatalogToolbar({
         className="flex-1"
       />
       <div className="flex gap-2">
-        <NativeSelect
+        <Dropdown
           aria-label="Sort by"
           value={sortPreset}
-          onChange={(event) => onSortPresetChange(event.target.value as SortPreset)}
+          options={(Object.keys(SORT_PRESETS) as SortPreset[]).map((preset) => ({
+            value: preset,
+            label: SORT_PRESETS[preset].label,
+          }))}
+          onValueChange={onSortPresetChange}
           className="flex-1 sm:flex-none"
-        >
-          {(Object.keys(SORT_PRESETS) as SortPreset[]).map((preset) => (
-            <option key={preset} value={preset}>
-              {SORT_PRESETS[preset].label}
-            </option>
-          ))}
-        </NativeSelect>
+        />
         {onAdd && (
           <Button onClick={onAdd}>
             <Plus />

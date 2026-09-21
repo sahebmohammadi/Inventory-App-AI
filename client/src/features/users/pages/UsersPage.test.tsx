@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { errorBody, seedMockAccount } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
+import { chooseOption } from "@/test/dropdown";
 import { renderGatePage } from "@/test/gatePages";
 import { setMockMediaMatches } from "@/test/matchMedia";
 
@@ -96,11 +97,11 @@ describe("UsersPage", () => {
     const router = renderUsers();
     await screen.findByText("Sam Staff");
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Role" }), "Admin");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Role" }), "Admin");
     await waitFor(() => expect(router.state.location.search).toBe("?role=ADMIN"));
     await waitFor(() => expect(screen.queryByText("Sam Staff")).not.toBeInTheDocument());
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "Name A→Z");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Sort by" }), "Name A→Z");
     await waitFor(() => {
       const params = new URLSearchParams(router.state.location.search);
       expect(params.get("sort")).toBe("displayName");

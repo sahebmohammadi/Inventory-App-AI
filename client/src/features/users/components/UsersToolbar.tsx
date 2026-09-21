@@ -2,11 +2,30 @@ import type { AccountStatus, Role } from "@inventory/shared";
 
 import { SearchInput } from "@/components/SearchInput";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Dropdown, type DropdownOption } from "@/components/Dropdown";
 import { useDebouncedSearch } from "@/lib/useDebouncedSearch";
 
 import { usePendingUserCount, USER_SORT_PRESETS } from "../hooks";
 import type { UserSortPreset, VerifiedFilter } from "../hooks";
+
+const STATUS_OPTIONS: DropdownOption<AccountStatus | "">[] = [
+  { value: "", label: "Any status" },
+  { value: "PENDING", label: "Pending" },
+  { value: "ACTIVE", label: "Active" },
+  { value: "REJECTED", label: "Rejected" },
+];
+
+const ROLE_OPTIONS: DropdownOption<Role | "">[] = [
+  { value: "", label: "Any role" },
+  { value: "ADMIN", label: "Admin" },
+  { value: "STAFF", label: "Staff" },
+];
+
+const VERIFIED_OPTIONS: DropdownOption<VerifiedFilter>[] = [
+  { value: "", label: "Any email" },
+  { value: "true", label: "Verified" },
+  { value: "false", label: "Unverified" },
+];
 
 export interface UsersToolbarProps {
   search: string;
@@ -65,45 +84,18 @@ export function UsersToolbar({
         )}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <NativeSelect
-          aria-label="Status"
-          value={status}
-          onChange={(event) => onStatusChange(event.target.value as AccountStatus | "")}
-        >
-          <option value="">Any status</option>
-          <option value="PENDING">Pending</option>
-          <option value="ACTIVE">Active</option>
-          <option value="REJECTED">Rejected</option>
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Role"
-          value={role}
-          onChange={(event) => onRoleChange(event.target.value as Role | "")}
-        >
-          <option value="">Any role</option>
-          <option value="ADMIN">Admin</option>
-          <option value="STAFF">Staff</option>
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Email"
-          value={verified}
-          onChange={(event) => onVerifiedChange(event.target.value as VerifiedFilter)}
-        >
-          <option value="">Any email</option>
-          <option value="true">Verified</option>
-          <option value="false">Unverified</option>
-        </NativeSelect>
-        <NativeSelect
+        <Dropdown aria-label="Status" value={status} options={STATUS_OPTIONS} onValueChange={onStatusChange} />
+        <Dropdown aria-label="Role" value={role} options={ROLE_OPTIONS} onValueChange={onRoleChange} />
+        <Dropdown aria-label="Email" value={verified} options={VERIFIED_OPTIONS} onValueChange={onVerifiedChange} />
+        <Dropdown
           aria-label="Sort by"
           value={sortPreset}
-          onChange={(event) => onSortPresetChange(event.target.value as UserSortPreset)}
-        >
-          {(Object.keys(USER_SORT_PRESETS) as UserSortPreset[]).map((preset) => (
-            <option key={preset} value={preset}>
-              {USER_SORT_PRESETS[preset].label}
-            </option>
-          ))}
-        </NativeSelect>
+          options={(Object.keys(USER_SORT_PRESETS) as UserSortPreset[]).map((preset) => ({
+            value: preset,
+            label: USER_SORT_PRESETS[preset].label,
+          }))}
+          onValueChange={onSortPresetChange}
+        />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { seedMockAccount } from "@/mocks/handlers";
 import { mockObjectId } from "@/mocks/catalogHandlers";
 import { seedMockProducts } from "@/mocks/productHandlers";
+import { chooseOption } from "@/test/dropdown";
 import { renderGatePage } from "@/test/gatePages";
 
 import { ProductsPage } from "./ProductsPage";
@@ -69,7 +70,7 @@ describe("ProductsPage", () => {
 
     await screen.findByText("Orphan");
     expect(screen.queryByText("Supplied")).not.toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Supplier" })).toHaveValue("unassigned");
+    expect(screen.getByRole("combobox", { name: "Supplier" })).toHaveTextContent("Unassigned");
   });
 
   it("shows Archive only to accounts the permission map allows", async () => {
@@ -104,7 +105,7 @@ describe("ProductsPage", () => {
     const form = within(await screen.findByRole("dialog"));
     await user.type(form.getByLabelText("Title"), "Claw Hammer");
     await user.type(form.getByLabelText("SKU"), "ham-9");
-    await user.selectOptions(form.getByLabelText("Category"), await form.findByRole("option", { name: "Beverages" }));
+    await chooseOption(user, form.getByLabelText("Category"), "Beverages");
     await user.type(form.getByLabelText("Cost price"), "4");
     await user.type(form.getByLabelText("Sale price"), "9.5");
     await user.type(form.getByLabelText(/Opening quantity/), "25");
@@ -126,7 +127,7 @@ describe("ProductsPage", () => {
 
     await user.click(screen.getByRole("checkbox", { name: "Select all products on this page" }));
     const bulk = within(screen.getByRole("region", { name: "Bulk actions" }));
-    await user.selectOptions(bulk.getByLabelText("Assign supplier"), await bulk.findByRole("option", { name: SUPPLIER }));
+    await chooseOption(user, bulk.getByRole("combobox", { name: "Assign supplier" }), SUPPLIER);
     await user.click(bulk.getByRole("button", { name: "Apply" }));
 
     await waitFor(() => expect(screen.queryByText("Orphan A")).not.toBeInTheDocument());

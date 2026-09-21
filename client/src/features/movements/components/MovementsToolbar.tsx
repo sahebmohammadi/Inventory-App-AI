@@ -2,7 +2,7 @@ import type { MovementType } from "@inventory/shared";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Dropdown } from "@/components/Dropdown";
 import { MOVEMENT_TYPE_LABEL, MOVEMENT_TYPES } from "@/lib/movementType";
 
 import { useMovementAuthors } from "../hooks";
@@ -46,22 +46,24 @@ export function MovementsToolbar({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <ProductFilter value={product} onChange={onProductChange} />
-        <NativeSelect aria-label="Type" value={type ?? ""} onChange={(e) => onTypeChange(e.target.value as MovementType | "")}>
-          <option value="">All types</option>
-          {MOVEMENT_TYPES.map((option) => (
-            <option key={option} value={option}>
-              {MOVEMENT_TYPE_LABEL[option]}
-            </option>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="User" value={user} onChange={(e) => onUserChange(e.target.value)}>
-          <option value="">All users</option>
-          {authors.data?.map((author) => (
-            <option key={author._id} value={author._id}>
-              {author.displayName}
-            </option>
-          ))}
-        </NativeSelect>
+        <Dropdown<MovementType | "">
+          aria-label="Type"
+          value={type ?? ""}
+          options={[
+            { value: "", label: "All types" },
+            ...MOVEMENT_TYPES.map((option) => ({ value: option, label: MOVEMENT_TYPE_LABEL[option] })),
+          ]}
+          onValueChange={onTypeChange}
+        />
+        <Dropdown
+          aria-label="User"
+          value={user}
+          options={[
+            { value: "", label: "All users" },
+            ...(authors.data ?? []).map((author) => ({ value: author._id, label: author.displayName })),
+          ]}
+          onValueChange={onUserChange}
+        />
         <div className="flex items-center gap-1.5 text-sm">
           <label htmlFor="ledger-from">From</label>
           <Input id="ledger-from" type="date" value={from ?? ""} max={to} onChange={(e) => onFromChange(e.target.value)} className="w-auto" />
