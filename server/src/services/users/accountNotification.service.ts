@@ -1,5 +1,6 @@
 import type { AccountStatus, Role } from "@inventory/shared";
 
+import { buildAppPageLink } from "../../lib/appLink.js";
 import type { UserDoc } from "../../models/user.model.js";
 import { dispatchEmail } from "../email/emailDispatch.js";
 import { getTelegramSender } from "../telegram/telegramSender.js";
@@ -18,9 +19,10 @@ function errorMessage(err: unknown): string {
 /** Sub-PRD 01 §9: what the bot says about each decision an admin makes. Never names a credential. */
 function statusMessage(account: UserDoc, previousStatus: AccountStatus): string | undefined {
   if (account.status === "ACTIVE") {
+    const loginLink = buildAppPageLink("/login");
     return previousStatus === "REJECTED"
-      ? "Your Inventory Manager account has been reinstated. You can sign in again."
-      : "Your Inventory Manager account has been approved. You can sign in now.";
+      ? `Your Inventory Manager account has been reinstated. You can sign in again: ${loginLink}`
+      : `Your Inventory Manager account has been approved. You can sign in now: ${loginLink}`;
   }
   if (account.status === "REJECTED") {
     const reason = account.statusReason?.trim();

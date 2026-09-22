@@ -5,7 +5,7 @@ import type {
 } from "@inventory/shared";
 
 import { AppError } from "../../lib/AppError.js";
-import { buildAppLink } from "../../lib/appLink.js";
+import { buildAppLink, buildAppPageLink } from "../../lib/appLink.js";
 import { isDuplicateKeyError } from "../../lib/mongoErrors.js";
 import { User, type UserDoc } from "../../models/user.model.js";
 import { devMailUrlFor } from "../email/devMailUrl.js";
@@ -28,7 +28,7 @@ function errorMessage(err: unknown): string {
 async function notifyAdminsAccountApprovable(account: UserDoc): Promise<void> {
   try {
     const admins = await User.find({ role: "ADMIN", status: "ACTIVE", telegramId: { $ne: null } });
-    const text = `${account.displayName} (${account.email}) verified their email and is waiting for approval.`;
+    const text = `${account.displayName} (${account.email}) verified their email and is waiting for approval.\n\nReview it here: ${buildAppPageLink("/app/users")}`;
 
     await Promise.all(
       admins.map(async (admin) => {
