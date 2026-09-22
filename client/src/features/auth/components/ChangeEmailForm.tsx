@@ -71,7 +71,7 @@ export function ChangeEmailForm({
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="submit" className="flex-1" disabled={changeEmailMutation.isPending}>
+        <Button type="submit" className="flex-1" loading={changeEmailMutation.isPending}>
           Update email
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>

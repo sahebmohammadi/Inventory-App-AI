@@ -23,7 +23,7 @@ export function LoginForm() {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(authSchemas.loginSchema),
     mode: "onTouched",
@@ -82,7 +82,7 @@ export function LoginForm() {
           {errors.root.serverError.message}
         </p>
       )}
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" loading={loginMutation.isPending}>
         Sign in
       </Button>
       <p className="text-center text-sm text-muted-foreground">

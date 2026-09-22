@@ -58,7 +58,12 @@ export function ProductRowActions({ product }: { product: ProductListItem }) {
       {canArchive && (
         <ConfirmDialog
           trigger={
-            <Button variant="ghost" size="sm" aria-label={`Archive ${product.title}`}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Archive ${product.title}`}
+              loading={archive.isPending}
+            >
               <Archive />
               Archive
             </Button>

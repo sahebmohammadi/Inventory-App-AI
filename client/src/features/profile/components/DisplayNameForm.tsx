@@ -38,7 +38,7 @@ export function DisplayNameForm({ displayName }: { displayName: string }) {
       <Label htmlFor="displayName">Display name</Label>
       <div className="flex gap-2">
         <Input id="displayName" autoComplete="name" {...register("displayName")} />
-        <Button type="submit" disabled={!isDirty || updateProfile.isPending}>
+        <Button type="submit" disabled={!isDirty} loading={updateProfile.isPending}>
           Save
         </Button>
       </div>

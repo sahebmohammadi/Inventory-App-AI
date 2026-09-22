@@ -75,7 +75,7 @@ export function DeviceSessionsCard() {
         <div>
           <ConfirmDialog
             trigger={
-              <Button variant="destructive" disabled={signOutEverywhere.isPending}>
+              <Button variant="destructive" loading={signOutEverywhere.isPending}>
                 Sign out everywhere
               </Button>
             }

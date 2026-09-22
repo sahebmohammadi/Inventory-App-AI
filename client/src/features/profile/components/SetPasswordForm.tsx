@@ -47,7 +47,7 @@ export function SetPasswordForm({ onDone }: { onDone: () => void }) {
       {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
       <p className="text-xs text-muted-foreground">At least 10 characters, with a letter and a digit.</p>
       <div className="flex gap-2">
-        <Button type="submit" disabled={setPassword.isPending}>
+        <Button type="submit" loading={setPassword.isPending}>
           Add password
         </Button>
         <Button type="button" variant="ghost" onClick={onDone}>

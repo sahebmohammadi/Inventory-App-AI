@@ -41,7 +41,7 @@ export function BulkAssignSupplier({ selectedIds, onDone }: BulkAssignSupplierPr
         value={choice}
         onValueChange={setChoice}
       />
-      <Button size="sm" disabled={!choice || assign.isPending} onClick={apply}>
+      <Button size="sm" disabled={!choice} loading={assign.isPending} onClick={apply}>
         Apply
       </Button>
       <Button size="sm" variant="ghost" onClick={onDone}>

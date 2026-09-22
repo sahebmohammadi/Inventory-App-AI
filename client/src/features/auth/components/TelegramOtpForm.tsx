@@ -165,7 +165,8 @@ export function TelegramOtpForm({
           type="button"
           variant="link"
           size="sm"
-          disabled={resendCountdown > 0 || resendMutation.isPending}
+          disabled={resendCountdown > 0}
+          loading={resendMutation.isPending}
           onClick={resendCode}
         >
           {resendCountdown > 0 ? `Resend code (${formatCountdown(resendCountdown)})` : "Resend code"}

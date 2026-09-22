@@ -11,7 +11,7 @@ export function SignOutButton() {
   return (
     <Button
       variant="outline"
-      disabled={logoutMutation.isPending}
+      loading={logoutMutation.isPending}
       onClick={() =>
         logoutMutation.mutate(undefined, {
           onSuccess: () => navigate("/login", { replace: true }),

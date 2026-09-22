@@ -31,7 +31,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordFormSchema),
     // Validates while typing so the policy feedback is live.
@@ -88,7 +88,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
         )}
       </div>
-      <Button type="submit" disabled={isSubmitting || completeResetMutation.isPending}>
+      <Button type="submit" loading={completeResetMutation.isPending}>
         Set new password
       </Button>
     </form>

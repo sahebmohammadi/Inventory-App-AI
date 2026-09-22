@@ -193,7 +193,7 @@ export function AdjustStockDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={!canSubmit}>
+            <Button type="submit" disabled={!canSubmit} loading={record.isPending}>
               Record {MOVEMENT_TYPE_LABEL[type].toLowerCase()}
             </Button>
           </DialogFooter>

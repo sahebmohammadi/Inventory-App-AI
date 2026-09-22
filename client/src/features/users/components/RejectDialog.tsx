@@ -83,7 +83,7 @@ export function RejectDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" variant="destructive" disabled={isPending}>
+            <Button type="submit" variant="destructive" loading={isPending}>
               {isPending ? "Rejecting…" : "Reject"}
             </Button>
           </DialogFooter>

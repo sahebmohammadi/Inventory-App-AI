@@ -119,7 +119,7 @@ export function SupplierFormDialog({ onOpenChange, supplier, onSaved }: Supplier
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" loading={isPending}>
               {isPending ? "Saving…" : supplier ? "Save" : "Add supplier"}
             </Button>
           </DialogFooter>

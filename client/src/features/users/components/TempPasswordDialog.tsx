@@ -104,7 +104,7 @@ export function TempPasswordDialog({
         )}
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button type="button" variant="destructive" disabled={isPending} onClick={onConfirm}>
+          <Button type="button" variant="destructive" loading={isPending} onClick={onConfirm}>
             {isPending ? "Issuing…" : "Issue password"}
           </Button>
         </AlertDialogFooter>

@@ -34,7 +34,7 @@ export function RegisterForm() {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
     mode: "onTouched",
@@ -107,7 +107,7 @@ export function RegisterForm() {
           {errors.root.serverError.message}
         </p>
       )}
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" loading={registerMutation.isPending}>
         Create account
       </Button>
     </form>

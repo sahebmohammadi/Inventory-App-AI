@@ -55,7 +55,7 @@ export function ChangeRoleDialog({
           <Button
             type="button"
             variant={promoting ? "default" : "destructive"}
-            disabled={isPending}
+            loading={isPending}
             onClick={onConfirm}
           >
             {isPending ? "Saving…" : promoting ? "Make admin" : "Make staff"}

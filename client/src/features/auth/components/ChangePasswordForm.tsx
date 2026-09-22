@@ -28,7 +28,7 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<ChangePasswordInput>({
     resolver: zodResolver(forced ? forcedChangeSchema : voluntaryChangeSchema),
     mode: "onTouched",
@@ -82,7 +82,7 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
           At least 10 characters, with a letter and a digit.
         </p>
       </div>
-      <Button type="submit" disabled={isSubmitting || changePasswordMutation.isPending}>
+      <Button type="submit" loading={changePasswordMutation.isPending}>
         Change password
       </Button>
     </form>

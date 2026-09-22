@@ -43,7 +43,7 @@ export function TelegramProfileForm({
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     mode: "onTouched",
@@ -104,7 +104,7 @@ export function TelegramProfileForm({
         />
         {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
       </div>
-      <Button type="submit" disabled={isSubmitting}>
+      <Button type="submit" loading={completeMutation.isPending}>
         Continue
       </Button>
       <Button type="button" variant="ghost" size="sm" onClick={onStartOver}>

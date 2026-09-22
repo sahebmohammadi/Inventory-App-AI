@@ -107,7 +107,7 @@ export function CategoryFormDialog({ onOpenChange, category, onSaved }: Category
                 Cancel
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" loading={isPending}>
               {isPending ? "Saving…" : category ? "Save" : "Add category"}
             </Button>
           </DialogFooter>

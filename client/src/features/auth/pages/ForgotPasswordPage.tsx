@@ -23,7 +23,7 @@ export function ForgotPasswordPage() {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<PasswordResetRequestInput>({
     resolver: zodResolver(authSchemas.passwordResetRequestSchema),
     mode: "onTouched",
@@ -70,7 +70,7 @@ export function ForgotPasswordPage() {
                   {errors.root.serverError.message}
                 </p>
               )}
-              <Button type="submit" disabled={isSubmitting || requestResetMutation.isPending}>
+              <Button type="submit" loading={requestResetMutation.isPending}>
                 Send reset link
               </Button>
               <p className="text-center text-sm text-muted-foreground">

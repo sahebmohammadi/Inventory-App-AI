@@ -72,7 +72,7 @@ export function DeleteCatalogItemDialog({
           ) : (
             <>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <Button variant="destructive" disabled={isPending} onClick={onConfirm}>
+              <Button variant="destructive" loading={isPending} onClick={onConfirm}>
                 {isPending ? "Deleting…" : "Delete"}
               </Button>
             </>

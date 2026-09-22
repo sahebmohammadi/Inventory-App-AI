@@ -189,7 +189,7 @@ export function UserRowActions({ target }: { target: User }) {
               <Button
                 type="button"
                 variant="destructive"
-                disabled={unlinkTelegram.isPending}
+                loading={unlinkTelegram.isPending}
                 onClick={() =>
                   unlinkTelegram.mutate(target._id, {
                     onSuccess: () => {

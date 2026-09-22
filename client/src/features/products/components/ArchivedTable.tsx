@@ -32,7 +32,12 @@ function ArchivedRowActions({ product }: { product: ProductListItem }) {
       {canRestore && (
         <ConfirmDialog
           trigger={
-            <Button variant="ghost" size="sm" aria-label={`Restore ${product.title}`}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Restore ${product.title}`}
+              loading={restore.isPending}
+            >
               <RotateCcw />
               Restore
             </Button>

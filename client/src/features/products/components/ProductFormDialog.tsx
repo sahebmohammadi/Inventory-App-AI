@@ -163,7 +163,7 @@ export function ProductFormDialog({ onOpenChange, product }: ProductFormDialogPr
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit" disabled={isPending}>
+              <Button type="submit" loading={isPending}>
                 {isPending ? "Saving…" : product ? "Save" : "Add product"}
               </Button>
             </DialogFooter>

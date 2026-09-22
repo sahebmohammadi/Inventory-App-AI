@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -300,6 +300,37 @@ describe("email sign-in navigates via the landing route", () => {
 
     expect(await screen.findByText("uma@example.com")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/verify-email");
+  });
+});
+
+describe("email sign-in pending state", () => {
+  it("keeps Sign in disabled with a spinner until the response arrives", async () => {
+    let respond: () => void = () => {};
+    const responded = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    server.use(
+      http.post("*/api/auth/login", async () => {
+        await responded;
+        return rateLimitedResponse(60);
+      }),
+    );
+    const user = userEvent.setup();
+    renderLoginPage("/login");
+
+    await user.type(await screen.findByLabelText(/^email$/i, { selector: "input" }), "uma@example.com");
+    await user.type(screen.getByLabelText(/^password$/i), "SecurePass42");
+    await user.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    const button = screen.getByRole("button", { name: /^sign in$/i });
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(button).toHaveAttribute("aria-busy", "true");
+
+    respond();
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute("aria-busy");
   });
 });
 

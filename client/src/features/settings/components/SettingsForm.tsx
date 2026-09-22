@@ -40,7 +40,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
 
   const threshold = useWatch({ control, name: "lowStockThreshold" });
   const currency = useWatch({ control, name: "currency" });
-  const saveDisabled = !isDirty || updateSettings.isPending;
+  const saveDisabled = !isDirty;
 
   return (
     // A currency change is saved only through its confirmation dialog, so Enter doesn't submit it.
@@ -100,7 +100,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         {dirtyFields.currency ? (
           <ConfirmDialog
             trigger={
-              <Button type="button" disabled={saveDisabled}>
+              <Button type="button" disabled={saveDisabled} loading={updateSettings.isPending}>
                 Save
               </Button>
             }
@@ -111,7 +111,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
             onConfirm={() => void onSubmit()}
           />
         ) : (
-          <Button type="submit" disabled={saveDisabled}>
+          <Button type="submit" disabled={saveDisabled} loading={updateSettings.isPending}>
             Save
           </Button>
         )}

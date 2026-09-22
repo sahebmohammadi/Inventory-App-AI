@@ -68,7 +68,7 @@ export function VerifyManuallyDialog({
               Cancel
             </Button>
           </DialogClose>
-          <Button type="button" disabled={!matches || isPending} onClick={onConfirm}>
+          <Button type="button" disabled={!matches} loading={isPending} onClick={onConfirm}>
             {isPending ? "Verifying…" : "Verify email"}
           </Button>
         </DialogFooter>

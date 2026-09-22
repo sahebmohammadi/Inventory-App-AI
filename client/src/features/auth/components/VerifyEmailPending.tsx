@@ -78,7 +78,11 @@ export function VerifyEmailPending() {
           Open verification link (dev only)
         </a>
       )}
-      <Button disabled={resendCooldown > 0 || resendMutation.isPending} onClick={resend}>
+      <Button
+        disabled={resendCooldown > 0}
+        loading={resendMutation.isPending}
+        onClick={resend}
+      >
         {resendCooldown > 0
           ? `Resend email (${formatCountdown(resendCooldown)})`
           : "Resend email"}
@@ -101,7 +105,7 @@ export function VerifyEmailPending() {
       )}
       <Button
         variant="outline"
-        disabled={logoutMutation.isPending}
+        loading={logoutMutation.isPending}
         onClick={() =>
           logoutMutation.mutate(undefined, {
             onSuccess: () => navigate("/login", { replace: true }),

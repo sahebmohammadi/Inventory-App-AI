@@ -41,7 +41,12 @@ export function CredentialPanel({ user }: { user: User }) {
       <div className="flex flex-col items-end gap-1">
         <ConfirmDialog
           trigger={
-            <Button variant="outline" size="sm" disabled={isOnly || removeCredential.isPending}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isOnly}
+              loading={removeCredential.isPending}
+            >
               {label}
             </Button>
           }
