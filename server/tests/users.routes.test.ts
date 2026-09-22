@@ -371,7 +371,10 @@ describe("unlink Telegram", () => {
     const both = await createAccount({ telegramId: 1001 });
 
     const results = await Promise.all([
-      withSession(request(app).delete(`/api/users/${both.id}/credentials/telegram`), sessionFor(admin)),
+      withSession(
+        request(app).delete(`/api/users/${both.id}/credentials/telegram`),
+        sessionFor(admin),
+      ),
       withSession(request(app).delete("/api/auth/credentials/password"), sessionFor(both)),
     ]);
 
@@ -407,7 +410,7 @@ describe("admin resend verification", () => {
   });
 });
 
-describe("status notifications", () => {
+describe("account notifications", () => {
   async function linked(status: "PENDING" | "ACTIVE" | "REJECTED"): Promise<UserDoc> {
     return createAccount({ status, telegramId: 500 + Math.floor(Math.random() * 100000) });
   }
@@ -434,15 +437,105 @@ describe("status notifications", () => {
     expect(reinstated).toContain("reinstated");
   });
 
-  it("says nothing when only the role changes, or when the Account has no Telegram", async () => {
+  it("says nothing on Telegram when the Account has no Telegram", async () => {
     const admin = await createAccount({ role: "ADMIN" });
-    const linkedStaff = await linked("ACTIVE");
     const unlinked = await createAccount({ status: "PENDING" });
 
-    expect((await patchUser(admin, linkedStaff, { role: "ADMIN" })).status).toBe(200);
     expect((await patchUser(admin, unlinked, { status: "ACTIVE" })).status).toBe(200);
 
     expect(telegramSender.sent).toEqual([]);
+  });
+
+  it("emails a verified Account when it is approved, rejected with the reason, then reinstated", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const target = await createAccount({ status: "PENDING" });
+
+    await patchUser(admin, target, { status: "ACTIVE" });
+    await patchUser(admin, target, { status: "REJECTED", statusReason: "Left the company" });
+    await patchUser(admin, target, { status: "ACTIVE" });
+    await waitForEmailDispatches();
+
+    expect(emailService.accountStatusChanges.map((m) => m.to)).toEqual([
+      target.email,
+      target.email,
+      target.email,
+    ]);
+    expect(emailService.accountStatusChanges.map((m) => m.data)).toEqual([
+      { displayName: target.displayName, status: "ACTIVE", previousStatus: "PENDING" },
+      {
+        displayName: target.displayName,
+        status: "REJECTED",
+        previousStatus: "ACTIVE",
+        reason: "Left the company",
+      },
+      { displayName: target.displayName, status: "ACTIVE", previousStatus: "REJECTED" },
+    ]);
+  });
+
+  it("doesn't email account news to an unverified address", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const target = await createAccount({ status: "PENDING", emailVerified: false });
+
+    const res = await patchUser(admin, target, { status: "REJECTED", statusReason: "Unknown" });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    await waitForEmailDispatches();
+
+    expect(emailService.accountStatusChanges).toEqual([]);
+  });
+
+  it("tells an ACTIVE Account its new role on both channels", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const target = await linked("ACTIVE");
+
+    expect((await patchUser(admin, target, { role: "ADMIN" })).status).toBe(200);
+    await waitForEmailDispatches();
+
+    expect(telegramSender.sent).toEqual([
+      { telegramId: target.telegramId, text: "Your Inventory Manager role is now Admin." },
+    ]);
+    expect(emailService.accountRoleChanges).toEqual([
+      { to: target.email, data: { displayName: target.displayName, role: "ADMIN" } },
+    ]);
+    expect(emailService.accountStatusChanges).toEqual([]);
+  });
+
+  it("doesn't announce a role change to an Account that can't sign in yet", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const target = await linked("PENDING");
+
+    expect((await patchUser(admin, target, { role: "ADMIN" })).status).toBe(200);
+    await waitForEmailDispatches();
+
+    expect(telegramSender.sent).toEqual([]);
+    expect(emailService.accountRoleChanges).toEqual([]);
+  });
+
+  it("sends one Telegram message but two emails when approval and role change together", async () => {
+    const admin = await createAccount({ role: "ADMIN" });
+    const target = await linked("PENDING");
+
+    expect((await patchUser(admin, target, { status: "ACTIVE", role: "ADMIN" })).status).toBe(200);
+    await waitForEmailDispatches();
+
+    expect(telegramSender.sent).toHaveLength(1);
+    expect(telegramSender.sent[0]?.text).toContain("approved");
+    expect(telegramSender.sent[0]?.text).toContain("role is now Admin");
+    expect(emailService.accountStatusChanges).toHaveLength(1);
+    expect(emailService.accountRoleChanges).toHaveLength(1);
+  });
+
+  it("still applies the role change when mail is down, and records the failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    emailService.failNextSends(3);
+    const admin = await createAccount({ role: "ADMIN" });
+    const target = await createAccount();
+
+    expect((await patchUser(admin, target, { role: "ADMIN" })).status).toBe(200);
+    await waitForEmailDispatches();
+
+    const fresh = await reload(target);
+    expect(fresh.role).toBe("ADMIN");
+    expect(fresh.lastEmailFailedType).toBe("ACCOUNT_ROLE_CHANGED");
   });
 
   it("still applies the status change when the bot is down", async () => {
@@ -471,9 +564,17 @@ describe("GET /users", () => {
 
   it("returns newest first by default, with page meta and no password hashes", async () => {
     const admin = await createAccount({ role: "ADMIN", createdAt: new Date("2026-01-01") });
-    await createAccount({ status: "PENDING", createdAt: new Date("2026-02-01"), displayName: "Old Pending" });
+    await createAccount({
+      status: "PENDING",
+      createdAt: new Date("2026-02-01"),
+      displayName: "Old Pending",
+    });
     await createAccount({ createdAt: new Date("2026-04-01"), displayName: "New Staff" });
-    await createAccount({ status: "PENDING", createdAt: new Date("2026-03-01"), displayName: "New Pending" });
+    await createAccount({
+      status: "PENDING",
+      createdAt: new Date("2026-03-01"),
+      displayName: "New Pending",
+    });
 
     const res = await listUsers(admin);
 
@@ -576,7 +677,12 @@ describe("GET /users", () => {
 
   it("?verified=false returns only unverified Accounts", async () => {
     const admin = await createAccount({ role: "ADMIN" });
-    await createAccount({ emailVerified: false, emailVerifiedAt: null, status: "PENDING", displayName: "Una" });
+    await createAccount({
+      emailVerified: false,
+      emailVerifiedAt: null,
+      status: "PENDING",
+      displayName: "Una",
+    });
 
     expect(await names(admin, "?verified=false")).toEqual(["Una"]);
   });

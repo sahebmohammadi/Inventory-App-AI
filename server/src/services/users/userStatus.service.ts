@@ -5,7 +5,7 @@ import { User, type UserDoc } from "../../models/user.model.js";
 import { toUserEntity } from "../auth/user.mapper.js";
 import { revokeAllRefreshTokens } from "../auth/sessionRevocation.service.js";
 import { findTargetAccount } from "./findTargetAccount.js";
-import { notifyStatusChange } from "./statusNotification.service.js";
+import { notifyAccountChange } from "./accountNotification.service.js";
 
 const ACTIVE_ADMIN = { role: "ADMIN", status: "ACTIVE" } as const;
 
@@ -114,9 +114,7 @@ export async function updateUser(
   if (statusChanges && next.status === "REJECTED") {
     await revokeAllRefreshTokens(target._id);
   }
-  if (statusChanges) {
-    await notifyStatusChange(target, previous.status);
-  }
+  await notifyAccountChange(target, previous);
 
   return toUserEntity(target);
 }

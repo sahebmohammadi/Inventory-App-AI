@@ -4,7 +4,11 @@ import type { AccountStatus, Role } from "@inventory/shared";
 import { AppError } from "../lib/AppError.js";
 
 export type EmailMessageType =
-  "EMAIL_VERIFY" | "PASSWORD_RESET" | "TELEGRAM_LINK" | "ACCOUNT_STATUS_CHANGED";
+  | "EMAIL_VERIFY"
+  | "PASSWORD_RESET"
+  | "TELEGRAM_LINK"
+  | "ACCOUNT_STATUS_CHANGED"
+  | "ACCOUNT_ROLE_CHANGED";
 
 export interface UserAttrs {
   displayName: string;

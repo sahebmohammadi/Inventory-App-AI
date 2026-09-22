@@ -1,4 +1,5 @@
 import type {
+  AccountRoleChangedData,
   AccountStatusChangedData,
   EmailService,
   EmailVerificationData,
@@ -6,6 +7,7 @@ import type {
   TelegramLinkConfirmationData,
 } from "./emailService.js";
 import {
+  renderAccountRoleChanged,
   renderAccountStatusChanged,
   renderEmailVerification,
   renderPasswordReset,
@@ -31,5 +33,9 @@ export abstract class TemplatedEmailService implements EmailService {
 
   sendAccountStatusChanged(to: string, data: AccountStatusChangedData): Promise<void> {
     return this.deliver(to, "account-status-changed", renderAccountStatusChanged(data));
+  }
+
+  sendAccountRoleChanged(to: string, data: AccountRoleChangedData): Promise<void> {
+    return this.deliver(to, "account-role-changed", renderAccountRoleChanged(data));
   }
 }

@@ -1,4 +1,7 @@
+import type { Role } from "@inventory/shared";
+
 import type {
+  AccountRoleChangedData,
   AccountStatusChangedData,
   EmailVerificationData,
   PasswordResetData,
@@ -134,11 +137,47 @@ export function renderTelegramLinkConfirmation(data: TelegramLinkConfirmationDat
   });
 }
 
-export function renderAccountStatusChanged(data: AccountStatusChangedData): RenderedEmail {
-  return renderLayout({
-    subject: "Your account status changed",
+const ROLE_LABELS: Record<Role, string> = { ADMIN: "Admin", STAFF: "Staff" };
+
+function statusContent(data: AccountStatusChangedData): { heading: string; paragraphs: string[] } {
+  if (data.status === "ACTIVE" && data.previousStatus === "REJECTED") {
+    return {
+      heading: "Your account has been reinstated",
+      paragraphs: ["Your Inventory Manager account has been reinstated. You can sign in again."],
+    };
+  }
+  if (data.status === "ACTIVE") {
+    return {
+      heading: "Your account has been approved",
+      paragraphs: ["Your Inventory Manager account has been approved. You can sign in now."],
+    };
+  }
+  if (data.status === "REJECTED") {
+    const reason = data.reason?.trim();
+    return {
+      heading: "Your account has been rejected",
+      paragraphs: [
+        "Your Inventory Manager account has been rejected.",
+        ...(reason ? [`Reason: ${reason}`] : []),
+      ],
+    };
+  }
+  return {
     heading: "Your account status changed",
+    paragraphs: ["An administrator changed your Inventory Manager account status."],
+  };
+}
+
+export function renderAccountStatusChanged(data: AccountStatusChangedData): RenderedEmail {
+  const { heading, paragraphs } = statusContent(data);
+  return renderLayout({ subject: heading, heading, greetingName: data.displayName, paragraphs });
+}
+
+export function renderAccountRoleChanged(data: AccountRoleChangedData): RenderedEmail {
+  return renderLayout({
+    subject: "Your role has changed",
+    heading: "Your role has changed",
     greetingName: data.displayName,
-    paragraphs: [`Your account is now: ${data.status}`, ...(data.reason ? [data.reason] : [])],
+    paragraphs: [`Your Inventory Manager role is now ${ROLE_LABELS[data.role]}.`],
   });
 }

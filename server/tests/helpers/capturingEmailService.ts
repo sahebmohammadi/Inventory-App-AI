@@ -1,4 +1,5 @@
 import type {
+  AccountRoleChangedData,
   AccountStatusChangedData,
   EmailService,
   EmailVerificationData,
@@ -21,6 +22,7 @@ export class CapturingEmailService implements EmailService {
   readonly passwordResets: CapturedEmail<PasswordResetData>[] = [];
   readonly telegramLinkConfirmations: CapturedEmail<TelegramLinkConfirmationData>[] = [];
   readonly accountStatusChanges: CapturedEmail<AccountStatusChangedData>[] = [];
+  readonly accountRoleChanges: CapturedEmail<AccountRoleChangedData>[] = [];
   attempts = 0;
   private failuresRemaining = 0;
 
@@ -38,7 +40,10 @@ export class CapturingEmailService implements EmailService {
     this.passwordResets.push({ to, data });
   }
 
-  async sendTelegramLinkConfirmation(to: string, data: TelegramLinkConfirmationData): Promise<void> {
+  async sendTelegramLinkConfirmation(
+    to: string,
+    data: TelegramLinkConfirmationData,
+  ): Promise<void> {
     this.attempt();
     this.telegramLinkConfirmations.push({ to, data });
   }
@@ -46,6 +51,11 @@ export class CapturingEmailService implements EmailService {
   async sendAccountStatusChanged(to: string, data: AccountStatusChangedData): Promise<void> {
     this.attempt();
     this.accountStatusChanges.push({ to, data });
+  }
+
+  async sendAccountRoleChanged(to: string, data: AccountRoleChangedData): Promise<void> {
+    this.attempt();
+    this.accountRoleChanges.push({ to, data });
   }
 
   private attempt(): void {

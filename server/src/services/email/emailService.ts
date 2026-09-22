@@ -1,4 +1,4 @@
-import type { AccountStatus } from "@inventory/shared";
+import type { AccountStatus, Role } from "@inventory/shared";
 
 export interface EmailVerificationData {
   displayName: string;
@@ -19,7 +19,14 @@ export interface TelegramLinkConfirmationData {
 export interface AccountStatusChangedData {
   displayName: string;
   status: AccountStatus;
+  /** Tells an approval apart from a reinstatement; both land on ACTIVE. */
+  previousStatus?: AccountStatus;
   reason?: string;
+}
+
+export interface AccountRoleChangedData {
+  displayName: string;
+  role: Role;
 }
 
 /** PRD §3.6 — one interface, selected by `MAIL_DRIVER`. Never call an adapter directly. */
@@ -28,4 +35,5 @@ export interface EmailService {
   sendPasswordReset(to: string, data: PasswordResetData): Promise<void>;
   sendTelegramLinkConfirmation(to: string, data: TelegramLinkConfirmationData): Promise<void>;
   sendAccountStatusChanged(to: string, data: AccountStatusChangedData): Promise<void>;
+  sendAccountRoleChanged(to: string, data: AccountRoleChangedData): Promise<void>;
 }
