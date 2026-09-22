@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.claude
+.vscode
+docs
+tasks
+server/.mail
+server/tests
+*.log
