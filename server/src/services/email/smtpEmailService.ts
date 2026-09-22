@@ -15,13 +15,17 @@ export interface MailSender {
   address: string;
 }
 
-/** Brevo over STARTTLS: a plain connection upgraded in place, refused if the upgrade isn't offered. */
+/**
+ * Port 465 is TLS from the first byte; 587 is a plain connection upgraded via STARTTLS,
+ * refused if the upgrade isn't offered. Either way, credentials never go out in clear.
+ */
 export function smtpTransportOptions(settings: SmtpSettings) {
+  const implicitTls = settings.SMTP_PORT === 465;
   return {
     host: settings.SMTP_HOST,
     port: settings.SMTP_PORT,
-    secure: false,
-    requireTLS: true,
+    secure: implicitTls,
+    requireTLS: !implicitTls,
     auth: { user: settings.SMTP_USER, pass: settings.SMTP_PASS },
   };
 }
