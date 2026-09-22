@@ -27,7 +27,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // client could otherwise spoof X-Forwarded-For.
   if (isProd) app.set("trust proxy", 1);
 
-  app.use(helmet());
+  // Product imageUrl is any external URL, so images must load from any HTTPS origin.
+  // Helmet's default upgrade-insecure-requests upgrades plain-http image URLs to https.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: { "img-src": ["'self'", "data:", "https:"] },
+      },
+    }),
+  );
   app.use(
     cors({
       origin: env.CLIENT_ORIGIN,
