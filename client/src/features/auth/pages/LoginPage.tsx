@@ -59,7 +59,7 @@ export function LoginPage() {
             </p>
           )}
           <Tabs value={tab} onValueChange={selectTab}>
-            <TabsList className="mb-4 w-full">
+            <TabsList className="mb-4 w-full group-data-horizontal/tabs:h-12 md:group-data-horizontal/tabs:h-11">
               <TabsTrigger value="email" className="flex-1">
                 Email
               </TabsTrigger>

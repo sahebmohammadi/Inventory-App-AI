@@ -26,7 +26,7 @@ export function ProductFilter({ value, onChange }: { value: string; onChange: (p
   if (value) {
     const product = chosen.data;
     return (
-      <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-input pr-1 pl-2.5 text-sm">
+      <span className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-input pr-1 pl-2.5 text-sm md:h-9">
         {product ? `${product.title} · ${product.sku}` : "Product"}
         <Button variant="ghost" size="icon-xs" aria-label="Clear product filter" onClick={() => onChange("")}>
           <X />

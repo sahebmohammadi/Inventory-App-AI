@@ -76,7 +76,7 @@ export function ProductsToolbar({
           onValueChange={onStockStatusChange}
         />
         <details className="relative">
-          <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-input px-2.5 text-sm">
+          <summary className="inline-flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-input px-2.5 text-sm md:h-9">
             <Columns3 className="size-4" />
             Columns
           </summary>
