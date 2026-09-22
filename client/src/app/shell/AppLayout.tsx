@@ -1,5 +1,6 @@
 import { Link, Outlet } from "react-router";
 
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { APP_PATHS } from "@/lib/appPaths";
 
 import { RouteBreadcrumbs } from "./routeBreadcrumbs";
@@ -20,6 +21,10 @@ export function AppLayout() {
           </Link>
         </div>
         <SidebarNav />
+        <div className="flex shrink-0 items-center justify-between border-t border-sidebar-border px-4 py-2">
+          <span className="text-sm text-muted-foreground">Theme</span>
+          <ThemeToggle />
+        </div>
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Topbar />

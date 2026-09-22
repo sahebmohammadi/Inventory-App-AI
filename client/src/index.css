@@ -134,3 +134,17 @@
     @apply font-sans;
     }
 }
+/* Added to <html> only while the theme switches (src/lib/theme.ts), so colors fade softly. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-transition,
+  .theme-transition *,
+  .theme-transition *::before,
+  .theme-transition *::after {
+    transition:
+      background-color 300ms ease,
+      color 300ms ease,
+      border-color 300ms ease,
+      fill 300ms ease,
+      stroke 300ms ease !important;
+  }
+}

@@ -6,9 +6,15 @@ import { Toaster } from "sonner";
 
 import { createAppRouter } from "./app/router";
 import { queryClient } from "./lib/queryClient";
+import { useTheme } from "./lib/theme";
 import "./index.css";
 
 const router = createAppRouter(queryClient);
+
+function ThemedToaster() {
+  const { theme } = useTheme();
+  return <Toaster theme={theme} />;
+}
 
 async function enableMocking(): Promise<void> {
   if (import.meta.env.VITE_API_MODE === "live") return;
@@ -21,7 +27,7 @@ enableMocking().then(() => {
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
-        <Toaster />
+        <ThemedToaster />
       </QueryClientProvider>
     </StrictMode>,
   );

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { AccountMenu } from "@/features/auth/components/AccountMenu";
 import { APP_PATHS } from "@/lib/appPaths";
 
@@ -12,7 +13,9 @@ export function Topbar() {
       <Link to={APP_PATHS.dashboard} className="font-semibold outline-none focus-visible:underline md:hidden">
         Inventory Manager
       </Link>
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-1">
+        {/* On desktop the toggle lives in the sidebar footer instead. */}
+        <ThemeToggle className="md:hidden" />
         <AccountMenu />
       </div>
     </header>
